@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="wood" x2="0" y2="1">
+      <stop stop-color="#ab6b32"/><stop offset=".4" stop-color="#63391e"/><stop offset="1" stop-color="#221d19"/>
+    </linearGradient>
+    <linearGradient id="reed">
+      <stop stop-color="#322c22"/><stop offset=".55" stop-color="#a76d34"/><stop offset="1" stop-color="#edbd70"/>
+    </linearGradient>
+  </defs>
+  <g id="skiff">
+    <path fill="#102423" opacity=".6" d="M-13 1Q58-4 132 1Q72 5-13 1"/>
+    <path fill="url(#wood)" stroke="#36281e" d="M0-10Q61-3 124-12L109-1Q63 2 12-1Z"/>
+    <path fill="none" stroke="#ffd28a" d="M0-10Q61-3 124-12"/>
+    <path fill="url(#reed)" stroke="#462e20" d="M51-7Q51-26 63-26H90Q101-25 103-10Z"/>
+    <path fill="none" stroke="#59361c" d="M59-7Q59-23 68-26M68-8Q68-23 77-26M77-8Q77-23 86-26"/>
+    <path fill="#211f1a" stroke="#d3a365" d="M84-9Q85-25 94-24Q101-23 103-10Z"/>
+    <!-- Boatman in a straw hat and a long coat -->
+    <path fill="#252120" d="M28-7L31-28L33-36L39-35L39-25L44-7H40L35-18L32-7Z"/>
+    <path fill="#81412a" stroke="#462820" d="M29-29L35-32L40-29L46-13L31-16L27-12L31-24L21-19L19-23Z"/>
+    <path fill="#eebf75" d="M25-33L36-40L46-34L36-35L28-32M29-29L36-31L20-22Z"/>
+    <path fill="none" stroke="#34281c" stroke-width="1.6" d="M39-42L5 7"/>
+    <path fill="none" stroke="#ffdda0" d="M-20 4L17 3M9 7L-6 8M100 4L140 3M116 6L163 6"/>
+  </g>
+  <path id="wing" d="M0 0Q8-10 22-5Q11-6 1 2Z"/>
+  <g id="petal">
+    <path fill="currentColor" d="M0 0C-9-6-4-12 0-8C5-12 8-6 0 0"/>
+    <path fill="#fff" opacity=".4" d="M-4-6Q-3-10 0-7L0-2Z"/>
+  </g>
+  <g id="flower">
+    <use href="#petal"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/>
+    <use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/>
+    <circle r="2.5" fill="#ffdc77"/>
+  </g>
+  <g id="leaf">
+    <path fill="currentColor" d="M0 0Q22-4 41 28Q17 8 0 0"/>
+    <path fill="#ffdd78" opacity=".33" d="M0 0Q22-4 41 28Q22 6 0 0"/>
+  </g>
+  <g id="maple">
+    <path fill="currentColor" d="M0 0L-15 4L-11 7L-22 15L-9 13L-11 20L-5 16L0 33L5 16L11 19L9 13L22 15L11 6L15 4Z"/>
+    <path stroke="#ffc254" stroke-width=".8" fill="none" d="M0-5V26M-15 11L0 3L15 11"/>
+  </g>
+</svg>
