@@ -71,6 +71,8 @@ function lock() {
   plans = [];
   dirty = false;
   el("desk").hidden = true;
+  document.querySelector("details").open = false;
+  clearPasswords();
   el("plans").replaceChildren();
   for (const id of ["files","title","notes","password","confirm","backup"]) el(id).value = "";
   gate();
@@ -243,3 +245,32 @@ async function start() {
   }
 }
 start();
+
+function clearPasswords() {
+  for (const id of ["oldPass", "newPass", "repeatPass"]) el(id).value = "";
+}
+
+el("change").onclick = () => {
+  if (dirty) return tell("请先保存修改，再更新密码。");
+  const next = el("newPass").value;
+  if (next.trim().length < 12 || next !== el("repeatPass").value) {
+    return tell("请设置至少 12 位新密码，两次输入需一致。");
+  }
+  const previous = el("oldPass").value;
+  clearPasswords();
+  run(async current => {
+    const {bytes, revision} = record;
+    const oldKey = await derive(previous, bytes.slice(0,16));
+    const plain = await crypto.subtle.decrypt({name:"AES-GCM", iv:bytes.slice(16,28)},
+      oldKey, bytes.subarray(28));
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const secret = await derive(next, salt);
+    const encrypted = await seal(JSON.parse(new TextDecoder().decode(plain)), secret, salt);
+    if (!current()) return;
+    record = await store(encrypted, revision);
+    if (!current()) return;
+    key = secret;
+    document.querySelector("details").open = false;
+    tell("密码已更新，请重新导出备份。");
+  }, "密码更新失败，请核对当前密码及浏览器存储。");
+};
