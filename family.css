@@ -23,3 +23,4 @@ figure div:first-child{overflow:auto;max-height:70vh;background:white}
 img{display:block;width:100%;cursor:zoom-in}
 img.large{width:auto;min-width:100%;cursor:zoom-out}
 [hidden]{display:none}
+#product{display:block;overflow-wrap:anywhere;padding:12px;background:#e8e5cb;border-left:3px solid #a88b53;font:15px/1.6 monospace}

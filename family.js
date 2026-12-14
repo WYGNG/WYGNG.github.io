@@ -60,7 +60,7 @@ function lock() {
   dirty = false;
   el("desk").hidden = el("restore").hidden = true;
   el("plans").replaceChildren();
-  for (const id of ["files","title","notes","password","backup","archivePass"]) el(id).value = "";
+  for (const id of ["files","title","notes","first","second","factors","backup","archivePass"]) el(id).value = "";
   el("gate").hidden = false;
   tell("");
 }
@@ -121,8 +121,32 @@ async function run(task, error) {
   }
 }
 
-// Public UI check only. The archive key is wrapped separately on each device.
-const challenge = Uint8Array.from(atob("w8koj2W0i7FIj8FkkZ7uvskMVTLItV52WtmfkkplBnsjKlFGPsvy9gRsero="), c => c.charCodeAt(0));
+// The product is public. Only the ordered pair derives the device wrapping key.
+const product = el("product").textContent;
+function fillPair(text) {
+  const parts = text.trim().split(/\s+/);
+  if (parts.length !== 2 || !parts.every(n => /^[1-9]\d{99}$/.test(n))) return false;
+  [el("first").value, el("second").value] = parts;
+  tell("");
+  return true;
+}
+
+for (const id of ["first", "second"]) {
+  el(id).onpaste = event => {
+    if (fillPair(event.clipboardData.getData("text"))) event.preventDefault();
+  };
+}
+el("factors").onchange = event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  el("first").value = el("second").value = "";
+  run(async current => {
+    if (file.size > 1024) throw Error();
+    const text = await file.text();
+    if (current() && !fillPair(text)) throw Error();
+  }, "请选择包含两个 100 位质数的文本文件。");
+};
 
 async function wrappingKey(answer, salt) {
   const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(answer),
@@ -157,18 +181,21 @@ async function openArchive(bytes, secret, current, device) {
 
 el("gate").onsubmit = event => {
   event.preventDefault();
-  const answer = el("password").value;
-  el("password").value = "";
+  const pair = [el("first").value, el("second").value].sort();
+  el("first").value = el("second").value = "";
+  if (!pair.every(n => /^[1-9]\d{99}$/.test(n)) ||
+      BigInt(pair[0]) * BigInt(pair[1]) !== BigInt(product)) {
+    return tell("质数不匹配，请重试。");
+  }
   run(async current => {
     tell("正在验证…");
-    const proof = await derive(answer, challenge.slice(0,16));
-    await decrypt(challenge, proof);
+    // Old bindings must be renewed with the archive password. Keep the ciphertext.
+    const device = record?.device?.product === product ? record.device : null;
+    const salt = device?.salt || crypto.getRandomValues(new Uint8Array(16));
+    const wrapper = await wrappingKey(pair.join(":"), salt);
     if (!current()) return;
-    const salt = record?.device?.salt || crypto.getRandomValues(new Uint8Array(16));
-    const wrapper = await wrappingKey(answer, salt);
-    if (!current()) return;
-    if (record?.device) {
-      const secret = await crypto.subtle.unwrapKey("raw", record.device.wrapped, wrapper,
+    if (device) {
+      const secret = await crypto.subtle.unwrapKey("raw", device.wrapped, wrapper,
         "AES-KW", "AES-GCM", false, ["encrypt","decrypt"]);
       return openArchive(record.bytes, secret, current);
     }
@@ -197,7 +224,7 @@ el("restore").onsubmit = event => {
     const {salt, wrapper} = pending;
     const wrapped = await crypto.subtle.wrapKey("raw", secret, wrapper, "AES-KW");
     if (!current()) return;
-    await openArchive(bytes, secret, current, {salt, wrapped});
+    await openArchive(bytes, secret, current, {salt, wrapped, product});
     pending = null;
     el("backup").value = "";
   }, "无法绑定，请核对备份和原档案密码。");
