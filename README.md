@@ -1,3 +1,3 @@
 # 鱼缸屋 · 山河入梦
 
-全新根目录结构。旧站完整保留于 backup/legacy。当前为功能预览，assets/scene.jpg 是旧站临时背景，不是最终东方宫殿素材。后续替换为独立高清背景。记录仅保存在浏览器，外部链接尚未自动同步。
+正式背景位于 assets/，四季 spring/summer/autumn/winter.webp 与编年史 chronicle.webp。替换同名文件即可升级画质。旧站保留于 backup/legacy。人生记录仅保存在当前浏览器，外部资源尚未自动同步。
