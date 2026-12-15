@@ -42,11 +42,47 @@ async function read(name) {
   return response.json();
 }
 
+// The handscroll and full atlas share one set of public shapes and records.
+let atlasData;
+export function loadAtlas() {
+  if (!atlasData) {
+    atlasData=Promise.all(["travel-records","city-shapes","province-shapes"].map(read))
+      .then(([records,shapes,provinces])=>({data:buildTravel(records,shapes),provinces}))
+      .catch(error=>{atlasData=null;throw error;});
+  }
+  return atlasData;
+}
+function nationalBase(base,provinces) {
+  const mainland=node("svg",{width:5540,height:4330,overflow:"hidden"});
+  mainland.append(...provinces.map(p=>node("path",{d:p.path})));
+  base.append(mainland);
+  const inset=node("svg",{x:4830,y:3560,width:565,height:877,viewBox:"3260 3340 1630 2530",class:"atlas-sea"});
+  inset.append(node("rect",{x:3260,y:3340,width:1630,height:2530}),
+    ...provinces.filter(p=>["","海南","广东","台湾","广西","福建","澳门","香港"].includes(p.name)).map(p=>node("path",{d:p.path})));
+  base.append(inset);
+}
+
+export function sketchAtlas(svg,{data,provinces}) {
+  svg.setAttribute("viewBox",overview.join(" "));
+  const base=node("g",{class:"atlas-base"});
+  nationalBase(base,provinces);
+  const lit=node("g",{class:"roll-lit"});
+  const marks=node("g",{class:"roll-places"});
+  for (const [i,city] of [...data.cities.values()].entries()) {
+    const shape=node("path",{d:city.path,class:city.homes.length?"resident":""});
+    shape.style.animationDelay=(i*14)+"ms";
+    lit.append(shape);
+    if (!labels[city.name] || !["哈尔滨","北京","上海","池州","西安","长沙"].includes(city.name)) continue;
+    const [x,y]=city.label,[tx,ty]=labels[city.name];
+    marks.append(node("path",{d:`M${x},${y} L${tx},${ty}`}),
+      node("circle",{cx:x,cy:y,r:31}),
+      node("text",{x:tx,y:ty,"text-anchor":tx<x?"end":"start","dominant-baseline":"central"},city.name));
+  }
+  svg.replaceChildren(base,lit,marks);
+}
+
 export async function mountAtlas(root, locate, initialCity) {
-  const [records,shapes,provinces]=await Promise.all([
-    read("travel-records"),read("city-shapes"),read("province-shapes")
-  ]);
-  const data=buildTravel(records,shapes);
+  const {data,provinces}=await loadAtlas();
   if (!root.isConnected) return;
   const {years,start,end,amap}=data;
   const fmt=value=>value.toLocaleString("zh-CN");
@@ -148,13 +184,7 @@ export async function mountAtlas(root, locate, initialCity) {
     // Land stays in place while filtering. A province view includes unvisited
     // prefectures to show its full extent even in a single-city year.
     if (!region) {
-      const mainland=node("svg",{width:5540,height:4330,overflow:"hidden"});
-      mainland.append(...provinces.map(p=>node("path",{d:p.path})));
-      base.append(mainland);
-      const inset=node("svg",{x:4830,y:3560,width:565,height:877,viewBox:"3260 3340 1630 2530",class:"atlas-sea"});
-      inset.append(node("rect",{x:3260,y:3340,width:1630,height:2530}),
-        ...provinces.filter(p=>["","海南","广东","台湾","广西","福建","澳门","香港"].includes(p.name)).map(p=>node("path",{d:p.path})));
-      base.append(inset);
+      nationalBase(base,provinces);
     } else {
       base.append(node("path",{d:provinces.find(p=>p.name===region).path}));
       for (const shape of data.regions.get(region)) base.append(node("path",{d:shape.path}));

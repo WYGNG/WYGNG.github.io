@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 300" preserveAspectRatio="none">
+  <defs>
+    <path id="needles" d="M-32 2L-38-2L-21-4L-28-9L-16-8L-19-15L-8-11L-2-19L3-14L10-17L11-11L21-13L18-8L29-10L28-6L41-5L37 0L27-1L22 3L11 0L4 4L-3 0L-11 3L-22 0Z"/>
+    <g id="pine">
+      <path d="M-13 0L-7-37L-18-55L-43-64L-50-76L-36-66L-19-61L-13-83L-25-108L-22-122L-15-102L-5-79L12-94L27-100L16-91L-5-70L-8-56L-1-42L24-63L35-64L50-83L41-62L77-71L35-54L17-51L2-34L13-4Z"/>
+      <use href="#needles" transform="translate(-35 -119) scale(.85)"/>
+      <use href="#needles" transform="translate(-70 -76) scale(1.1)"/>
+      <use href="#needles" transform="translate(35 -100) scale(.88)"/>
+      <use href="#needles" transform="translate(72 -77) scale(.88)"/>
+      <use href="#needles" transform="translate(81 -68) scale(.55)"/>
+    </g>
+  </defs>
+  <g fill="#144641">
+    <path d="M0 110L82 116L117 136L135 155L249 183L335 220L180 225L0 212ZM1440 76L1360 120L1315 113L1260 146L1191 159L1146 176L1011 201L1440 231Z"/>
+    <use href="#pine" transform="translate(1263 170) scale(-.81 .77)"/>
+    <use href="#pine" transform="translate(175 182) scale(.67)"/>
+  </g>
+  <g fill="#092f2e">
+    <path d="M0 128L68 140L122 181L266 209L307 222L510 245L936 245L1070 224L1184 202L1321 162L1342 135L1440 118V300H0Z"/>
+    <use href="#pine" transform="translate(1340 191) scale(-1.08 1.23)"/>
+    <use href="#pine" transform="translate(65 160) scale(1.22 1.03)"/>
+  </g>
+</svg>
