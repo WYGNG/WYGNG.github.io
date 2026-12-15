@@ -1,4 +1,7 @@
-import {tracks, nextIndex} from "./music-library.js";
+import {tracks as catalog, nextIndex} from "./music-library.js?v=2";
+
+const groups = ["全部", "人声", "律动", "山水", "古典与配乐"];
+let group = groups[0], tracks = catalog;
 
 const audio = $("audio");
 let current = 0, mode = "order", auto = true, pending = false;
@@ -43,6 +46,7 @@ function renderPlayer() {
   $("musicHall").classList.toggle("playing", playing);
   $("musicBanner").style.backgroundImage = 'url("assets/' + song.scene + '.webp")';
   $("musicName").textContent = song.name;
+  $("musicName").classList.toggle("long-name", song.name.length > 15);
   $("musicInfo").textContent = audio.error ? "加载失败，点击播放重试" : song.style;
   $("musicToggle").setAttribute("aria-label", action);
   for (const [i, button] of main.querySelectorAll("[data-track]").entries()) {
@@ -78,8 +82,8 @@ function toggleSong() {
   else audio.pause();
 }
 
-$("prevTrack").onclick = () => changeSong(nextIndex(current, mode, -1));
-$("next").onclick = () => changeSong(nextIndex(current, mode));
+$("prevTrack").onclick = () => changeSong(nextIndex(current, mode, -1, tracks.length));
+$("next").onclick = () => changeSong(nextIndex(current, mode, 1, tracks.length));
 $("musicAuto").onclick = () => {
   setAuto(!auto);
   if (auto) playSong();
@@ -99,7 +103,7 @@ audio.addEventListener("ended", () => {
   if (mode === "single") {
     audio.currentTime = 0;
     playSong();
-  } else changeSong(nextIndex(current, mode));
+  } else changeSong(nextIndex(current, mode, 1, tracks.length));
 });
 audio.addEventListener("error", renderPlayer);
 audio.addEventListener("timeupdate", showTime);
@@ -133,18 +137,19 @@ window.music = function music() {
       </div>
     </div>
     <div class="music-tools">
-      <h3>曲目 <small>${tracks.length} 首 · MP3</small></h3>
+      <h3>曲目 <small id="musicCount"></small></h3>
       <select id="playMode" aria-label="播放模式">
         <option value="order">顺序循环</option><option value="shuffle">随机播放</option><option value="single">单曲循环</option>
       </select>
     </div>
-    <div id="playlist">${tracks.map((song,i)=>`<button data-track="${i}">
-      <span class="music-index">${String(i+1).padStart(2,"0")}</span>
-      <span>${song.name}<small>${song.style}</small></span>
-      <time>${clock(song.seconds)}</time>${playIcon}${pauseIcon}
-    </button>`).join("")}</div>
-    <details class="music-notes"><summary>编曲与采样</summary>
-      《送别》旋律取自 John P. Ordway 的《Dreaming of Home and Mother》，《D大调卡农》原曲为 Johann Pachelbel 所作。其余六首沿用本站旋律。全碟为器乐编配，钢琴使用 Alexander Holm 的 Salamander Grand Piano 采样（CC BY 3.0），经移调、混音与效果处理。
+    <div class="music-groups" role="group" aria-label="选择歌单">
+      ${groups.map(label=>`<button data-group="${label}">${label}</button>`).join("")}
+    </div>
+    <div id="playlist"></div>
+    <details class="music-notes"><summary>音乐署名与授权</summary>
+      <p>Josh Woodward《Crazy Glue》和 The Blank Tapes《It's Your Birthday!》采用 CC BY 3.0，Juanitos《Exotica》采用 CC BY 2.0 法国版。上述录音仅调整响度并重新编码，原始来源与许可网址保留在 MP3 标签中。</p>
+      <p>Bryan Teoh 的四首作品和 Kevin MacLeod 的《Funkeriffic》由作者献入公有领域。</p>
+      <p>《送别》旋律取自 John P. Ordway 的《Dreaming of Home and Mother》，《D大调卡农》原曲为 Johann Pachelbel 所作。山水六曲沿用本站旋律。这八首器乐编配使用 Alexander Holm 的 Salamander Grand Piano 采样（CC BY 3.0），经移调、混音与效果处理。</p>
     </details>
   </section>`;
   $("musicPrev").onclick = $("prevTrack").onclick;
@@ -156,12 +161,42 @@ window.music = function music() {
     mode = e.target.value;
     try { localStorage.setItem("music-mode", mode); } catch {}
   };
+  for (const button of main.querySelectorAll("[data-group]")) {
+    button.onclick = () => {
+      if (group === button.dataset.group) return;
+      const song = tracks[current];
+      const playing = !audio.paused;
+      group = button.dataset.group;
+      tracks = group === "全部" ? catalog : catalog.filter(t => t.group === group);
+      // Keep the exact playback position when the current song belongs to both lists.
+      const index = tracks.indexOf(song);
+      renderList();
+      if (index >= 0) {
+        current = index;
+        renderPlayer();
+      } else if (playing) changeSong(0);
+      else selectSong(0);
+    };
+  }
+  renderList();
+  renderPlayer();
+};
+
+function renderList() {
+  $("musicCount").textContent = tracks.length + " 首 · MP3";
+  for (const button of main.querySelectorAll("[data-group]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.group === group));
+  }
+  $("playlist").innerHTML = tracks.map((song,i)=>`<button data-track="${i}">
+      <span class="music-index">${String(i+1).padStart(2,"0")}</span>
+      <span>${song.name}<small>${song.style}</small></span>
+      <time>${clock(song.seconds)}</time>${playIcon}${pauseIcon}
+    </button>`).join("");
   for (const button of main.querySelectorAll("[data-track]")) {
     const i = Number(button.dataset.track);
     button.onclick = () => i === current ? toggleSong() : changeSong(i);
   }
-  renderPlayer();
-};
+}
 
 audio.volume = .35;
 selectSong(0);

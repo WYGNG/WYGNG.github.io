@@ -37,8 +37,18 @@
 
 ## 曲水流觞
 
-[曲水流觞](https://wygng.github.io/#music) 与首页共用一个播放器，只播放 `assets/music/` 中随站发布的 MP3。自动播放受浏览器策略控制。新增曲目时，在 `music-library.js` 中填写文件名、曲名、配器、四舍五入后的秒数和背景图名称。请先确认音频可公开分发。
+[曲水流觞](https://wygng.github.io/#music) 与首页共用一个播放器，只播放 `assets/music/` 中随站发布的 MP3。自动播放受浏览器策略控制。新增曲目时，在 `music-library.js` 中填写文件名、曲名、歌单分类、风格或配器、四舍五入后的秒数和背景图名称。请先确认音频可公开分发。
 
-六首站内主题曲沿用本站旋律，另有《送别》（John P. Ordway，Dreaming of Home and Mother）和《D大调卡农》（Johann Pachelbel）的器乐改编。所有录音均为这次重新编配、合成和混音的版本。钢琴使用 Alexander Holm 的 [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)），采样经过移调、滤波、混音与混响处理。曲目内嵌署名。
+六首站内主题曲沿用本站旋律，另有《送别》（John P. Ordway，Dreaming of Home and Mother）和《D大调卡农》（Johann Pachelbel）的器乐改编。这八首为本站编配、合成和混音的器乐版本。钢琴使用 Alexander Holm 的 [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)），采样经过移调、滤波、混音与混响处理。曲目内嵌署名。
+
+新增录音只做响度调整和 MP3 重新编码，保留原有署名。录音来源为 [Free Music Archive 曲目镜像](https://github.com/ianloic/music-for-testing) 和 [FreePD 曲库镜像](https://github.com/0lhi/FreePD)，授权按各首原录音的内嵌声明核对。
+
+| 曲名 | 录音作者 | 许可或作者声明 |
+| --- | --- | --- |
+| [Crazy Glue](https://freemusicarchive.org/music/Josh_Woodward/The_Wake_1790/JoshWoodward-TheWake-04-CrazyGlue_1790) | Josh Woodward | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| [It's Your Birthday!](https://freemusicarchive.org/music/The_Blank_Tapes/The_New_Birthday_Song_Contest/Its_Your_Birthday_1582) | The Blank Tapes | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| [Exotica](https://freemusicarchive.org/music/Juanitos/Exotica/juanitos_-_06_-_exotica) | Juanitos | [CC BY 2.0 France](https://creativecommons.org/licenses/by/2.0/fr/) |
+| Funkeriffic | Kevin MacLeod | 2016 年 12 月献入公有领域 |
+| Inventing Flight、Isolation Waltz、Soundtrack From the Starcourt Mall、Downtown Boogie | Bryan Teoh | 2020 年献入公有领域 |
 
 运行 `node --test tests/music.test.mjs` 检查本地曲库、封面文件和播放顺序。

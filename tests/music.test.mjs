@@ -31,3 +31,15 @@ test("手动切歌可首尾衔接，随机模式不连播同一首", () => {
     if (tracks.length > 1) assert.notEqual(i, j);
   }
 });
+
+test("分类歌单在各自的范围内循环，混合歌单穿插不同风格", () => {
+  const groups = new Set(tracks.map(t => t.group));
+  assert.deepEqual(groups, new Set(["人声","律动","山水","古典与配乐"]));
+  for (const group of groups) {
+    const count = tracks.filter(t => t.group === group).length;
+    assert.equal(nextIndex(count-1, "order", 1, count), 0);
+    assert.equal(nextIndex(0, "order", -1, count), count-1);
+    assert.ok(nextIndex(0, "shuffle", 1, count) < count);
+  }
+  for (let i=1; i<tracks.length; i++) assert.notEqual(tracks[i-1].group, tracks[i].group);
+});
