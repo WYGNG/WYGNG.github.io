@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 224" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="silk" x2=".42" y2="1">
+      <stop stop-color="#ffebae"/><stop offset="1" stop-color="#bd9556"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="#c2a162" stroke-width="1.6">
+    <circle cx="106" cy="107" r="77"/>
+    <circle cx="106" cy="107" r="72" opacity=".45"/>
+    <path d="M3 75H68C86 75 85 59 76 59C68 59 69 68 75 66M51 68H28C16 68 19 55 25 55C26 45 43 44 46 54C53 39 72 42 76 51M13 82H52M2 67H14M58 82H76"/>
+    <path d="M129 161H213M145 168H185M122 176H163M199 153H147Q137 152 141 144Q144 139 152 141C153 129 170 131 171 141C183 121 206 139 195 146Q188 150 189 141"/>
+  </g>
+  <g stroke="#e7c883" stroke-width="1.7" fill="#133e36">
+    <path d="M114 113Q117 51 173 10L162 34L178 23L161 51L175 43L153 75L164 71L129 114Z"/>
+    <path d="M102 122L46 151L13 164M108 123L61 155L22 173M13 164L7 168M23 173L14 178" fill="none" stroke-width="2.7"/>
+    <path d="M66 139L86 119Q101 103 130 101Q144 105 165 85Q174 75 186 85Q182 95 171 95C156 100 154 111 137 118Q112 139 83 135Z"/>
+    <path d="M72 135Q96 101 131 105Q121 132 72 135Z" fill="url(#silk)"/>
+    <path d="M127 106C77 112 91 53 52 13L61 39L45 28L55 57L37 43L51 76L33 67L55 101L38 96Q65 133 111 126Z" fill="url(#silk)"/>
+    <path d="M51 76Q77 106 104 114M55 101Q78 116 99 119M56 55Q79 95 99 102M67 48Q76 72 84 80" fill="none" stroke="#926332" stroke-width="2"/>
+    <path d="M169 84Q178 75 186 85L179 86Z" fill="#c64e33"/>
+    <path d="M185 85L217 77L185 90Z" fill="#e7c883"/>
+    <circle cx="179" cy="89" r="1.5" fill="#fff6c7"/>
+  </g>
+</svg>
