@@ -4,7 +4,15 @@
 
 ## 山河足迹
 
-城市名称和轮廓存放在 `assets/city-shapes.json`，统计数据来自高德足迹。市级示意图使用 [DataV.GeoAtlas 行政区数据存档](https://github.com/codemyhappy/geojson-of-china-full) 简化绘制。地点和备注仍只保存在当前浏览器。更新公开图集时请勿提交个人原图、分享码或行程文件。
+[山河足迹](https://wygng.github.io/#travel) 读取 `assets/travel-records.json` 中已确认公开的城市级记录。
+
+- 在 `visits` 中按实际到访顺序填写 `date` 和 `cities`。日期可精确到年、月或日，例如 `"2019"`、`"2019-09"` 或 `"2019-12-16"`。只知道假期时在年份旁加 `"season": "暑假"`，也可用 `note` 标注月份待定。相同完整日期自动合并展示，保留重复到访。
+- 常驻单独写入 `residences`，每条填写 `date` 和 `city`。旅行每到访一城计一次，常驻只计入城市覆盖。首次到访、年度新增与累计数取自最早的实际记录。高德汇总数保存在 `amap`，独立于时间轴。
+- 省市轮廓存放在 `assets/province-shapes.json` 和 `assets/city-shapes.json`，根据 [DataV.GeoAtlas 行政区数据存档](https://github.com/codemyhappy/geojson-of-china-full) 投影、简化绘制。省份完成率以该省地级行政区总数为分母，直辖市各计一城。
+
+手动添加或导入的地点和备注仅保存在当前浏览器。请勿向公开仓库提交私人档案、精确行程、个人原图或分享码。
+
+运行 `node --test tests/travel.test.mjs` 核对年份、城市、常驻与复访统计。新增公开记录后，同步更新测试里的预期值。
 
 ## 曲水流觞
 

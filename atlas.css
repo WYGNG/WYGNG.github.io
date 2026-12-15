@@ -1,18 +1,45 @@
-.trip-title,.atlas-spread,.atlas-heading,.atlas-detail,.atlas-list button,.atlas-stats,
-.trip-map-title { display:flex; align-items:center; justify-content:space-between }
-.trip-title { padding:0 0 16px }
-.trip-title h2 { margin:0; font:normal clamp(23px,4vw,32px) KaiTi,serif; color:#18483f; letter-spacing:.15em }
+/* Keep the travel palette scoped to this panel, including native form controls. */
+#main:has(#cityAtlas) {
+  --ink:#18483f; --muted:#625944; --accent:#933c2b; --paper:#f0e8d5; --light:#fffcf39c;
+  --line:#aa894e73; --gold:#965f16; --hover:#e4d5b7; --teal:#207d75; --bar:#ba7644;
+  color:var(--ink); background:var(--paper);
+}
+#cityAtlas [hidden] { display:none }
+#cityAtlas :focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.trip-title,.atlas-heading,.atlas-stats,.trip-map-title,.atlas-tools,.atlas-badges,.atlas-range,.timeline-tools,
+.growth-summary,.growth-key,.travel-year h4 { display:flex; align-items:center; justify-content:space-between; gap:12px }
+.trip-title h2 { margin:0; font:normal clamp(24px,4vw,34px) KaiTi,serif; color:var(--ink); letter-spacing:.15em }
 .trip-title h2::after { content:'行记'; display:inline-block; vertical-align:middle; margin-left:7px; background:#9d4132;
   border-radius:3px; padding:3px; writing-mode:vertical-rl; color:#fff4da; font:13px/1 KaiTi,serif; letter-spacing:2px }
-.trip-title button,.trip-map-title button { background:transparent; color:#18483f; padding:7px 10px; font-size:14px }
-.trip-title button:hover,.trip-map-title button:hover { background:#e7d9ba }
-.atlas-stats { margin:0 0 18px; padding:15px 0; border-block:1px solid #af925b99; text-align:center; color:#5c5745 }
+.trip-title button,.trip-map-title button,.timeline-tools button,.atlas-modes button { background:transparent; color:var(--ink); padding:7px 10px; font-size:14px }
+.trip-title button:hover,.trip-map-title button:hover,.timeline-tools button:hover,.atlas-modes button:hover { background:var(--hover) }
+.atlas-range { justify-content:flex-start; gap:18px; margin:5px 0 12px }
+.atlas-range span { flex:1; color:var(--muted); font:16px Georgia,serif; letter-spacing:.11em }
+.atlas-range button,.atlas-heading button,.growth-summary button,.annual-table button {
+  background:transparent; color:var(--accent); border:0; padding:6px 0; font-size:14px; text-underline-offset:4px
+}
+.atlas-range button:hover,.atlas-heading button:hover,.growth-summary button:hover,.annual-table button:hover { text-decoration:underline }
+.atlas-stats { margin:0; padding:17px 0; border-block:1px solid var(--line); text-align:center; color:var(--muted); gap:0 }
 .atlas-stats div { flex:1; min-width:0 }
-.atlas-stats div+div { border-left:1px solid #bfb18e }
-.atlas-stats dt { font-size:13px; letter-spacing:.1em }
-.atlas-stats dd { margin:5px 0 0; color:#17483f; font:normal clamp(24px,3.4vw,36px)/1 Georgia,serif }
+.atlas-stats div+div { border-left:1px solid var(--line) }
+.atlas-stats dt { font-size:14px; letter-spacing:.08em }
+.atlas-stats dd { margin:6px 0 0; color:var(--ink); font:normal clamp(24px,3.4vw,36px)/1 Georgia,serif }
 .atlas-stats small { margin-left:5px; font-size:14px }
-.atlas-spread { display:grid; grid-template-columns:1.42fr 1fr; gap:22px; align-items:stretch }
+.atlas-badges { justify-content:flex-start; flex-wrap:wrap; gap:8px; padding:14px 0; color:var(--muted); font-size:14px }
+.atlas-badges button { padding:5px 9px; font-size:14px; border-radius:3px }
+.atlas-badges .home-link { background:var(--light); color:var(--ink); border-color:var(--line) }
+.atlas-badges .achievement { margin-left:auto; color:#fff2d7; background:#963f2b; border:3px double #c69a5c; letter-spacing:.06em }
+.atlas-badges button:hover { box-shadow:0 0 0 1px var(--gold) }
+.atlas-explore,.atlas-growth,.atlas-timeline { scroll-margin:12px }
+.atlas-tools { justify-content:flex-start; flex-wrap:wrap; margin:3px 0 14px; gap:10px }
+.atlas-tools select,.timeline-tools select,.atlas-directory input { background:var(--light); color:var(--ink); border:1px solid #b99d68;
+  padding:8px 12px; border-radius:5px; font-size:16px }
+.atlas-modes { display:flex }
+.atlas-modes button:first-child { border-radius:5px 0 0 5px }
+.atlas-modes button:last-child { border-radius:0 5px 5px 0; border-left:0 }
+.atlas-modes button[aria-pressed=true] { color:#fff4d6; background:#19514b }
+.atlas-summary { color:var(--muted); font-size:14px }
+.atlas-spread { display:grid; grid-template-columns:minmax(0,1.42fr) minmax(0,1fr); gap:22px; align-items:start }
 .atlas-chart { position:relative; display:grid; place-items:center; overflow:hidden; isolation:isolate;
   border:2px solid #a38750; border-radius:7px; background:radial-gradient(ellipse at 52% 46%,#215553,#0c3437 75%,#09282a);
   color:#f3dfb0; box-shadow:inset 0 0 30px #071c1c99 }
@@ -22,40 +49,133 @@
   background-size:38px 38px; background-position:center }
 .atlas-chart::after { inset:0; background:url('assets/summer.webp') center bottom/cover; filter:grayscale(1);
   border:0; mix-blend-mode:luminosity; opacity:.1; mask-image:linear-gradient(155deg,black,transparent 50%,black) }
-.atlas-compass { position:absolute; left:6%; top:7%; width:10%; pointer-events:none }
-.atlas-map { display:block; width:100%; aspect-ratio:1.08 }
-.atlas-map g:first-child path { fill:#1b9395; stroke:#9ce1d6; stroke-width:.9; vector-effect:non-scaling-stroke; cursor:pointer }
-.atlas-map g:first-child path:is(:hover,.is-current) { fill:#cd543d; stroke:white; stroke-width:1.6 }
+.atlas-compass { position:absolute; left:5%; top:6%; width:9%; pointer-events:none }
+.atlas-map { display:block; width:100%; aspect-ratio:548/466; overflow:hidden }
+.atlas-map path { vector-effect:non-scaling-stroke; fill-rule:evenodd }
+.atlas-base path { fill:#265857; stroke:#79a8a085; stroke-width:.7 }
+.atlas-sea rect { fill:#103937; stroke:#85b2a8; stroke-width:22 }
+.atlas-sea path { stroke:#aac6b2; stroke-width:.7 }
+.atlas-lit path { fill:#20a99e; stroke:#9ce1d6; stroke-width:.85; cursor:pointer }
+.atlas-lit path.resident { fill:#f0bc61; stroke:#ffe498 }
+.atlas-lit path:is(:hover,.is-current) { fill:#cd543d; stroke:white; stroke-width:1.6 }
 .atlas-map text { font-family:"Songti SC",SimSun,serif; fill:#fff9e3; stroke:#103536; paint-order:stroke; font-weight:bold }
-.atlas-list button[data-city]::before { content:''; display:inline-block; width:.6em; height:.6em; border-radius:50%; margin-right:.55em; background:#178181;font-size:13px }
 .atlas-chart .atlas-reset,.atlas-hint { position:absolute; z-index:1; top:5%; right:5%; font-size:14px; padding:6px 10px }
-.atlas-hint { top:auto; right:auto; left:4%; bottom:4%; background:#0c2928e6; color:#fff3d9; border-radius:4px; pointer-events:none }
-.atlas-heading { height:35px; margin-bottom:10px }
-.atlas-heading h3,.trip-map-title h3 { margin:0; font-size:21px; font-weight:normal; letter-spacing:.12em; color:#18483f }
-.atlas-heading button,.atlas-detail button { background:transparent; color:#883324; border:0; padding:6px 2px; text-decoration:underline; text-underline-offset:4px }
-.atlas-directory { min-width:0 }
-.atlas-directory input { width:100%; background:#fffcf3aa; color:#27483f; padding:9px 12px; font-size:16px }
-.atlas-list { display:grid; grid-template-columns:1fr 1fr; column-gap:18px; margin:8px 0 }
-.atlas-list button { border:none; border-bottom:1px solid #b9a88385; border-radius:0; background:none; color:#1c433c;
- padding:6px; min-height:42px; font-size:16px }
-.atlas-list button:is(:hover,:focus-visible,.is-current) { background:#dcceb0; color:#6c2f23 }
-.atlas-list button small { margin-left:auto; font-size:13px; color:#695e46 }
-.atlas-detail { flex-wrap:wrap; font-size:14px; line-height:1.6; margin-top:12px; min-height:34px; color:#3a5e51 }
-.atlas-source { font-size:13px; color:#665d48; margin:12px 0 20px; line-height:1.65 }
-.trip-map-title { border-top:1px solid #b7a57c; padding:20px 0 12px }
+.atlas-hint { top:auto; right:auto; left:4%; bottom:12%; background:#0c2928ef; color:#fff3d9; border-radius:4px; pointer-events:none }
+.atlas-key { position:absolute; left:5%; bottom:5%; display:flex; gap:13px; pointer-events:none; font-size:12px }
+.atlas-key span::before,.atlas-list button[data-city]::before { content:''; display:inline-block; width:.6em; height:.6em;
+  border-radius:50%; margin-right:.5em; background:#32c3b6 }
+.atlas-key span+span::before { background:#f0bc61 }
+.atlas-heading { min-height:32px }
+.atlas-heading h3,.trip-map-title h3 { margin:0; font:normal 23px KaiTi,serif; letter-spacing:.1em; color:var(--ink) }
+.atlas-heading>span,.atlas-source,.amap-snapshot,.growth-key,.timeline-tools label { font-size:13px; color:var(--muted) }
+.atlas-directory input { width:100%; margin:8px 0 }
+.atlas-list { display:grid; grid-template-columns:1fr 1fr; column-gap:16px; row-gap:4px }
+.atlas-list button { display:flex; align-items:center; border:none; border-bottom:1px solid var(--line); border-radius:0;
+  background:none; color:var(--ink); padding:6px 3px; min-height:40px; font-size:16px; position:relative }
+.atlas-list button:is(:hover,:focus-visible,.is-current) { background:var(--hover); color:var(--accent) }
+.atlas-list button small { margin-left:auto; color:var(--muted); font-size:13px }
+.atlas-list button[data-city]::before { background:var(--teal); font-size:13px }
+.atlas-list button.resident::before { background:var(--gold) }
+.atlas-list .province span { min-width:46px; text-align:right; color:var(--teal); font:13px Georgia,serif }
+.atlas-list .province::after { content:""; position:absolute; bottom:-1px; left:0; width:var(--percent); height:2px; background:var(--teal) }
+.atlas-list p { grid-column:1/-1; color:var(--muted) }
+.atlas-detail { border:1px solid var(--line); padding:10px 12px; border-radius:6px; margin:6px 0; background:var(--light); font-size:14px;
+  line-height:1.6; color:var(--ink); scroll-margin:10px }
+.atlas-detail strong { font-size:17px }
+.atlas-detail p { margin:3px 0 }
+.city-history { display:flex; gap:4px 12px; flex-wrap:wrap; margin-top:7px; color:var(--muted); font-size:13px }
+.atlas-source { margin:13px 0 4px; line-height:1.7 }
+.amap-snapshot summary,.annual-table summary { cursor:pointer; width:fit-content; padding:6px 0 }
+.amap-snapshot p { margin:0 0 8px }
+.atlas-growth,.atlas-timeline,.trip-map-title { margin:20px 0 0; padding:20px 0 0; border-top:1px solid var(--line) }
+.growth-key { justify-content:flex-start; margin:10px 0 15px; gap:22px }
+.growth-key span::before { display:inline-block; content:""; width:18px; height:3px; background:var(--teal); margin-right:6px; vertical-align:middle }
+.growth-key span+span::before { width:9px; height:12px; background:var(--bar) }
+.growth-scroll { padding:2px 10px 30px 28px }
+.growth-plot small { position:absolute; right:calc(100% + 8px); transform:translateY(50%); font:12px Georgia,serif; color:var(--muted) }
+.growth-plot { display:flex; position:relative; height:180px; border-bottom:1px solid var(--line);
+  background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 25% }
+.growth-plot svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.growth-plot polyline { stroke:var(--teal); stroke-width:2.5; stroke-linejoin:round }
+.growth-plot polygon { fill:var(--teal); opacity:.1 }
+.growth-plot button { position:relative; padding:0; border:0; flex:1; border-radius:0; color:var(--muted); background:transparent }
+.growth-plot button::before { content:""; position:absolute; width:38%; bottom:0; left:31%; height:var(--added); background:var(--bar); border-radius:3px 3px 0 0 }
+.growth-plot button i { position:absolute; bottom:var(--total); left:50%; transform:translate(-50%,50%);
+  width:8px; height:8px; border:2px solid var(--teal); border-radius:50%; background:var(--paper) }
+.growth-plot button span { position:absolute; top:calc(100% + 9px); left:50%; transform:translateX(-50%); font:13px Georgia,serif }
+.growth-plot button:is(:hover,[aria-pressed=true]) { background:color-mix(in srgb,var(--bar) 14%,transparent); color:var(--accent) }
+.growth-plot button[aria-pressed=true] i { background:var(--accent); border-color:var(--paper); width:13px; height:13px }
+.growth-summary { justify-content:flex-start; flex-wrap:wrap; padding:10px 12px; background:var(--light); font-size:15px }
+.growth-summary strong { font-size:18px; color:var(--accent) }
+.growth-summary button { margin-left:auto }
+.annual-table summary { color:var(--muted); margin-top:8px; font-size:14px }
+.annual-table table { width:100%; text-align:center; border-collapse:collapse; font-size:14px }
+.annual-table th,.annual-table td { padding:4px 0; border-bottom:1px solid var(--line) }
+.timeline-tools { margin:12px 0 20px; gap:8px }
+.timeline-tools select { margin-left:5px }
+.year-list { padding-left:18px }
+.travel-year { border-left:1px solid var(--line); padding:0 0 20px 24px; position:relative }
+.travel-year h4 { font:normal 23px Georgia,serif; margin:0 0 10px; justify-content:flex-start; gap:18px; flex-wrap:wrap }
+.travel-year h4::before { content:""; position:absolute; left:-7px; top:8px; width:9px; height:9px;
+  border:2px solid var(--paper); background:var(--accent); box-shadow:0 0 0 1px var(--gold); transform:rotate(45deg) }
+.travel-year h4 span { font:14px "Songti SC",serif; color:var(--muted) }
+.timeline-row { display:grid; grid-template-columns:100px minmax(0,1fr); align-items:baseline; padding:6px 0; border-bottom:1px solid var(--line) }
+.timeline-row time { font-size:14px; color:var(--muted) }
+.timeline-row button { background:transparent; color:var(--ink); padding:6px 9px; border:0; justify-self:start; font-size:16px }
+.timeline-row button:is(:hover,:focus-visible) { background:var(--hover); color:var(--accent) }
+.home-date,.home-date button { color:var(--gold); font-weight:bold }
+.trip-map-title { padding-bottom:12px }
 #mapStatus { font-size:14px; line-height:1.5; margin-bottom:6px }
 #travelMap { position:relative; overflow:hidden }
 #travelMap:empty::before { content:'高德地图'; position:absolute; inset:0; display:grid; place-items:center; color:#746342; letter-spacing:.22em }
-@media(max-width:740px){
+@media(max-width:900px){
+ .atlas-spread { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:15px }
+ .atlas-list { column-gap:10px }
+ .atlas-list button { font-size:15px; padding-inline:1px }
+ .atlas-list .province span { min-width:41px; font-size:12px }
+ .growth-plot button:not(.tick) span { display:none }
+}
+@media(max-width:760px){
  .atlas-spread { grid-template-columns:1fr; gap:16px }
- .atlas-stats { display:grid; grid-template-columns:1fr 1fr; row-gap:13px; padding:12px 0 }
- .atlas-stats div:nth-child(3) { border:0 }
+ .atlas-stats { display:grid; grid-template-columns:repeat(6,1fr); row-gap:15px; padding:12px 0 }
+ .atlas-stats div { grid-column:span 2 }
+ .atlas-stats div:nth-child(n+4) { grid-column:span 3 }
+ .atlas-stats div:nth-child(4) { border:0 }
+ .atlas-stats dt { font-size:13px; letter-spacing:0 }
  .atlas-chart { scroll-margin:8px }
  .atlas-hint { display:none }
- .atlas-heading { margin-bottom:6px }
- .atlas-list { column-gap:10px }
- .atlas-list button { min-height:44px; font-size:15px; padding:5px 2px }
- .atlas-list button small { font-size:12px }
- .trip-title { padding:4px 0 12px }
+ .atlas-list button { min-height:42px }
+ .atlas-detail strong { font-size:16px }
+ .atlas-key { font-size:11px; gap:7px; bottom:5% }
+ .atlas-badges { gap:6px; font-size:13px }
+ .atlas-badges button { padding:5px 7px; font-size:13px }
+ .atlas-badges .achievement { letter-spacing:0 }
+ .atlas-range { gap:10px }
+ .atlas-range span { letter-spacing:0; font-size:14px }
+ .atlas-range button,.atlas-heading button { font-size:13px }
+ .atlas-tools { gap:7px }
+ .atlas-tools:has(.atlas-modes:not([hidden])) .atlas-summary { flex-basis:100% }
+ .growth-plot { height:142px }
+ .growth-plot button i { width:6px; height:6px; border-width:1px }
+ .growth-summary { font-size:14px; gap:4px }
+ .growth-summary span { order:3; width:100% }
+ .year-list { padding-left:6px }
+ .travel-year { padding-left:15px }
+ .travel-year h4 { font-size:20px; gap:10px }
+ .travel-year h4 span { font-size:13px }
+ .timeline-row { grid-template-columns:76px minmax(0,1fr) }
+ .timeline-row button { padding:7px 6px; font-size:15px }
+ .trip-title { padding:4px 0 3px }
  .trip-title button { padding:7px; font-size:13px }
+ #footImport { max-width:100% }
+}
+@media(prefers-color-scheme:dark){
+ #main:has(#cityAtlas) {
+   color-scheme:dark; --ink:#e5ecdb; --muted:#bdcabe; --accent:#ffaf8b; --paper:#112d2c; --light:#1e403d;
+   --line:#ac96666b; --gold:#f4ce81; --hover:#31534d; --teal:#61d4c3; --bar:#da9768
+ }
+ #main:has(#cityAtlas) :is(#footForm,#placeSearch) input { color:var(--ink); background:var(--light); border-color:var(--line) }
+ #travelMap:empty { background:#173d3a }
+ #travelMap:empty::before { color:var(--muted) }
+ #travelMap:not(:empty) { color-scheme:light; color:#203c35 }
 }
