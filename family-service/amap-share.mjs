@@ -47,3 +47,27 @@ export async function resolveShare(link) {
   finally {clearTimeout(timer);}
   return null;
 }
+
+// Coarse city bounds catch mixed-up links. Never use these as coordinates.
+// Reorder a pair only if both resolved positions confirm the swap.
+const regions={
+  start:[120.8,30.6,122.2,31.9],
+  jiuhua:[117.6,30.3,118.2,30.9],
+  wolong:[110.9,32.2,113.9,33.9]
+};
+export function attachShares(places,entries) {
+  const matches=(id,[lng,lat])=>{
+    const [west,south,east,north]=regions[id];
+    return lng>=west && lng<=east && lat>=south && lat<=north;
+  };
+  for (const {id,link,point} of entries) {
+    let target=id;
+    if (point && !matches(id,point)) {
+      const other=entries.find(item=>item.point && matches(item.id,point) && matches(id,item.point));
+      if (!other) continue;
+      target=other.id;
+    }
+    places[target].share=link;
+    if (point) places[target].sharePoint=point;
+  }
+}

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {isShare} from "../place-points.js";
-import {sharePoint,resolveShare} from "./amap-share.mjs";
+import {sharePoint,resolveShare,attachShares} from "./amap-share.mjs";
 
 const link="https://surl.amap.com/demoShare123";
 const poi="B0DEMO,31.205,121.475,示例小区,1";
@@ -41,4 +41,20 @@ test("分享跳转仅限高德 HTTPS，禁止外站、凭据、非标准端口�
   target="http://wb.amap.com/";
   assert.equal(await resolveShare(link),null);
   assert.deepEqual(reached.slice(5),[link,...Array(3).fill("https://wb.amap.com/")]);
+});
+
+test("分享链接在城市范围内才用于导航，两个方向都能核实时纠正对调",()=>{
+  const a={id:"start",link:"https://surl.amap.com/demoCityA",point:[121.5,31.2]};
+  const b={id:"jiuhua",link:"https://surl.amap.com/demoCityB",point:[117.8,30.6]};
+  const c={id:"wolong",link:"https://surl.amap.com/demoCityC",point:[112.6,33]};
+  for (const entries of [[a,b,c],[{...a,id:b.id},{...b,id:a.id},c]]) {
+    const places={start:{},jiuhua:{},wolong:{}};
+    attachShares(places,entries);
+    for (const row of [a,b,c]) assert.deepEqual(places[row.id],{share:row.link,sharePoint:row.point});
+  }
+  const places={start:{},jiuhua:{},wolong:{}};
+  attachShares(places,[{...a,point:[116.4,39.9]},{...b,point:null},c]);
+  assert.deepEqual(places.start,{});
+  assert.deepEqual(places.jiuhua,{share:b.link});
+  assert.deepEqual(places.wolong,{share:c.link,sharePoint:c.point});
 });
