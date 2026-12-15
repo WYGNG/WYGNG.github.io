@@ -15,7 +15,7 @@ test("驾车回放按路段长度插值，忽略重复点与无效数据",()=>{
 });
 test("高铁站序衔接上海虹桥及两座到达站，途经点顺序与归途动画一致",()=>{
   for(const key of ["jiuhua","wolong"]) {
-    const {legs,target}=routeFor(key,"rail");
+    const {legs,target}=routeFor(key,"rail",{start:{name:"A",city:"甲"},[key]:{name:"B",city:"乙"}});
     const {from,to}=legs[1],{stops}=services[to.code];
     assert.deepEqual(stops[0].slice(1),from.point);
     assert.deepEqual(stops.at(-1).slice(1),to.point);

@@ -18,9 +18,13 @@ function element(tag, text, parent) {
   parent.append(node);
   return node;
 }
-const privateViews = ["couple","reminders"];
-let calendar, midnight, disposeStage, disposeReminders, disposeRooms;
+const privateViews = ["couple","reminders","homecoming"];
+let calendar, midnight, disposeStage, disposeReminders, disposeRooms, disposeJourney;
 function clearMoments() {
+  disposeJourney?.();
+  disposeJourney=undefined;
+  $("homecoming").hidden=true;
+  $("homecoming").replaceChildren();
   disposeRooms?.();
   disposeRooms=undefined;
   $("residence").replaceChildren();
@@ -261,25 +265,36 @@ async function route() {
   $("filter").value = "";
   if (cloud) data.clear();
   const locked = privateViews.includes(name) && !authenticated;
-  volume = (Object.hasOwn(books,name) || name==="reminders") && !locked ? name : null;
+  const standalone = name==="reminders" || name==="homecoming";
+  volume = (Object.hasOwn(books,name) || standalone) && !locked ? name : null;
   $("shelf").hidden = !!volume;
-  $("book").hidden = !volume || volume==="reminders";
+  $("book").hidden = !volume || standalone;
   $("notice").textContent = locked ? "请先用 GitHub 登录。" : "";
   scrollTo(0,0);
   if (!volume) return;
-  if (volume==="reminders") {
-    const host = $("reminders");
+  if (standalone) {
+    const journey = volume==="homecoming";
+    const host = $(volume);
     host.hidden = false;
     const back = element("a","‹　返回书架",host);
     back.href = "#shelf";
-    const status = element("p","正在整理家人的日子…",host);
+    const status = element("p",journey ? "正在展开归途画卷…" : "正在整理家人的日子…",host);
     status.setAttribute("role","status");
     try {
-      const [view,book] = await Promise.all([import("./family-reminders.js"),api(volume)]);
+      const [view,book] = await Promise.all([journey ? import("./homecoming.js") : import("./family-reminders.js"),api(volume)]);
       if (token!==request) return;
-      disposeReminders = view.mountReminders(host,book.items);
+      if (journey) {
+        const root = document.createElement("div");
+        root.id = "returnTrip";
+        host.append(root);
+        disposeJourney = view.mountHomecoming(root,book.items);
+        status.remove();
+      } else disposeReminders = view.mountReminders(host,book.items);
     } catch {
-      if (token===request) status.textContent = "暂时无法载入家庭提醒，请刷新重试。";
+      if (token===request) {
+        if (journey) $("returnTrip")?.remove();
+        status.textContent = journey ? "暂时无法载入回家路线，请刷新重试。" : "暂时无法载入家庭提醒，请刷新重试。";
+      }
     }
     return;
   }
@@ -318,7 +333,7 @@ function lock() {
   clearTimeout(warning);
   data.clear();
   clearMoments();
-  $("coupleVolume").hidden = $("remindersLink").hidden = true;
+  $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = true;
   if (privateViews.includes(volume)) {
     $("shelf").hidden = false;
     $("book").hidden = true;
@@ -345,7 +360,7 @@ async function checkSession() {
       return;
     }
     authenticated = true;
-    $("coupleVolume").hidden = $("remindersLink").hidden = false;
+    $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = false;
     $("login").hidden = true;
     $("logout").hidden = false;
     $("mode").textContent = "已登录 · 登录满 30 分钟自动锁定，请及时保存";
