@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {routeFor,journeyAt,chinaToday,trainLink,navigationLink} from "../home-routes.js";
+import {drivingPoints} from "../route-map.js";
 
 const places={
   start:{name:"示例甲",city:"甲市",unit:"private-apartment"},
@@ -18,18 +19,24 @@ for (const [key,place,station,code] of [
     assert.deepEqual(drive.to,places[key]);
     assert.equal(route.stops.at(-1).name,place);
     assert.ok(!JSON.stringify(route).includes(places.start.unit));
-    assert.ok(!decodeURIComponent(navigationLink(drive)).includes(places.start.unit));
+    assert.equal(navigationLink(drive),null);
+    assert.equal(navigationLink(drive,[null,[118,30]]),null);
     assert.ok(route.stops.every(s=>!journeyAt(route,s.at).train));
-    const nav=new URL(navigationLink(drive));
+    const points=[[121,31],[118,30]];
+    const nav=new URL(navigationLink(drive,points));
+    assert.ok(!decodeURIComponent(nav.href).includes(places.start.unit));
     assert.equal(nav.origin+nav.pathname,"https://uri.amap.com/navigation");
     assert.equal(nav.searchParams.get("mode"),"car");
     assert.equal(nav.searchParams.get("coordinate"),"gaode");
-    assert.equal(nav.searchParams.get("callnative"),"1");
-    assert.ok(nav.searchParams.get("from").endsWith(drive.from.name));
-    assert.ok(nav.searchParams.get("to").endsWith(drive.to.city+drive.to.name));
-    const planned=new URL(navigationLink(drive,[null,[118,30]]));
-    assert.ok(planned.searchParams.get("to").startsWith("118,30,"));
-    assert.equal(nav.searchParams.get("from"),planned.searchParams.get("from"));
+    assert.equal(nav.searchParams.get("callnative"),"0");
+    assert.equal(nav.searchParams.get("from"),"121,31,"+places.start.city+places.start.name);
+    assert.equal(nav.searchParams.get("to"),"118,30,"+drive.to.city+drive.to.name);
+    const mobile=new URL(navigationLink(drive,points,true));
+    assert.equal(mobile.searchParams.get("callnative"),"1");
+    const back=routeFor(key,"drive",places,true).legs[0];
+    const inbound=new URL(navigationLink(back,points.toReversed()));
+    assert.equal(inbound.searchParams.get("from"),nav.searchParams.get("to"));
+    assert.equal(inbound.searchParams.get("to"),nav.searchParams.get("from"));
   });
   test(place+" 返程同步反转车站、接驳、车票和动画",()=>{
     for (const mode of ["drive","rail"]) {
@@ -57,8 +64,11 @@ for (const [key,place,station,code] of [
     assert.equal(train.to,last.from);
     assert.equal(last.from.name,station+"站");
     assert.deepEqual(last.to,places[key]);
-    assert.ok(new URL(navigationLink(first)).searchParams.get("to").endsWith(first.to.name));
-    assert.ok(new URL(navigationLink(last)).searchParams.get("from").endsWith(station+"站"));
+    assert.equal(navigationLink(first),null);
+    assert.equal(navigationLink(last),null);
+    assert.equal(navigationLink(train,[[121,31],[118,30]]),null);
+    assert.equal(new URL(navigationLink(first,[[121,31],null])).searchParams.get("to"),first.to.point+","+first.to.name);
+    assert.equal(new URL(navigationLink(last,[null,[118,30]])).searchParams.get("from"),last.from.point+","+station+"站");
     const url=new URL(trainLink(train,"2027-02-01"));
     assert.equal(url.origin+url.pathname,"https://kyfw.12306.cn/otn/leftTicket/init");
     assert.equal(url.searchParams.get("fs"),"上海虹桥,AOH");
@@ -77,4 +87,15 @@ for (const [key,place,station,code] of [
 test("12306 默认日期按北京时间跨年",()=>{
   assert.equal(chinaToday(new Date("2026-12-31T15:59:59Z")),"2026-12-31");
   assert.equal(chinaToday(new Date("2026-12-31T16:00:00Z")),"2027-01-01");
+});
+test("高德驾车兼容坐标对象、接口方法和路线首尾点，缺失或异常坐标不跳转",()=>{
+  const leg=routeFor("jiuhua","drive",places).legs[0];
+  const pair=[[121.5,31.1],[118,30]];
+  assert.deepEqual(drivingPoints({origin:{location:{lng:121.5,lat:31.1}},
+    destination:{getLng:()=>118,getLat:()=>30}}),pair);
+  assert.deepEqual(drivingPoints({routes:[{steps:[{path:[pair[0],[120,31]]},{path:[[119,31],pair[1]]}]}]}),pair);
+  assert.deepEqual(drivingPoints({routes:[{}]}),[null,null]);
+  for(const bad of [null,[],[0,0],[31,121],[NaN,31],["118",30],pair[0]]) {
+    assert.equal(navigationLink(leg,[pair[0],bad]),null);
+  }
 });

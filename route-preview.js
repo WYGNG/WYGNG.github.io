@@ -1,10 +1,22 @@
-import {services,mapPlayer} from "./route-map.js";
+import {services,mapPlayer,drivingPoints} from "./route-map.js?v=2";
 
 // This document has no access to family cookies or archives. The parent sends
 // one requested segment without apartment details, never in a URL.
 const origin = "https://yugang-family.yugang.workers.dev";
 const send = data => parent.postMessage(data, origin);
 const fail = () => send({type:"error"});
+
+function directions(route,road) {
+  const list=document.getElementById("steps");
+  const instructions=route.steps?.map(step=>step.instruction).filter(Boolean);
+  if (!instructions?.length) return;
+  for (const text of [road[0].keyword,...instructions,road[1].keyword]) {
+    const item=document.createElement("li");
+    item.textContent=text;
+    list.append(item);
+  }
+  list.parentElement.hidden=false;
+}
 
 async function preview({rail,road}) {
   const holder = document.getElementById("map");
@@ -22,7 +34,7 @@ async function preview({rail,road}) {
   }
   A.plugin("AMap.Driving",()=>{
     try {
-      const map = new A.Map(holder,{zoom:6,viewMode:"2D"});
+      const map = new A.Map(holder,{zoom:6,viewMode:"2D",resizeEnable:true});
       const driving = new A.Driving({map,autoFitView:true});
       driving.search(road,(state,result)=>{
         const route = result?.routes?.[0];
@@ -30,9 +42,11 @@ async function preview({rail,road}) {
         const mins = Math.ceil(route.time/60);
         const duration = mins>=60 ? Math.floor(mins/60)+" 小时 "+mins%60+" 分钟" : mins+" 分钟";
         const caption = "高德驾车 · "+(route.distance/1000).toFixed(1)+" 公里 · 预计 "+duration;
-        const points = [result.origin,result.destination].map(p=>[p?.lng,p?.lat]);
+        const points = drivingPoints(result);
+        directions(route,road);
         send({type:"result",caption,points});
         mapPlayer(A,map,document.body,{route});
+        requestAnimationFrame(()=>map.setFitView?.());
       });
     } catch { fail(); }
   });

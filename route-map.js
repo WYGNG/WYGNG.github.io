@@ -118,12 +118,29 @@ export const services={
   }
 };
 
+// JSAPI versions return LngLat objects, POIs wrapping a location, or tuples.
+// A route geometry is also usable when the endpoint object is missing.
+function coordinates(value) {
+  const point=value?.location ?? value;
+  const lng=point?.getLng?.() ?? point?.lng ?? point?.[0];
+  const lat=point?.getLat?.() ?? point?.lat ?? point?.[1];
+  return Number.isFinite(lng) && Number.isFinite(lat) ? [lng,lat] : null;
+}
+
+export function drivingPoints(result) {
+  const steps=result.routes?.[0]?.steps;
+  return [
+    coordinates(result.origin) ?? coordinates(steps?.[0]?.path?.[0]),
+    coordinates(result.destination) ?? coordinates(steps?.at(-1)?.path?.at(-1))
+  ];
+}
+
 // Weight each segment by geographic distance, not by the number of points
 // the routing service happened to return around each bend.
 export function measurePath(raw) {
   const pts=[],dist=[0],angles=[];
   for (const item of raw) {
-    const x=item?.lng??item?.[0],y=item?.lat??item?.[1];
+    const [x,y]=coordinates(item) ?? [];
     if (!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>180||Math.abs(y)>90) continue;
     if (pts.length) {
       const [a,b]=pts.at(-1);

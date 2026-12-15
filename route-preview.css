@@ -1,7 +1,21 @@
 *{box-sizing:border-box}
 body{margin:0;padding:0;height:100dvh;display:flex;flex-direction:column;--rail:#bca477;--teal:#1b635a;
   color:#153f3b;background:#f8f1df;font-family:serif}
-#map{flex:1;min-height:0}
+main{display:flex;flex:1;min-height:0}
+#map{flex:1;min-height:0;min-width:0}
+aside:not([hidden]){display:flex;flex-direction:column;width:34%;min-width:215px}
+aside h2{margin:0;background:#174740;color:#ffefcf;padding:10px 16px;font:normal 19px KaiTi,serif;letter-spacing:.12em}
+#steps{margin:0;padding:0;overflow:auto;font-size:14px;line-height:1.6;counter-reset:turn}
+#steps li{list-style:none;position:relative;padding:10px 12px 10px 42px;border-bottom:1px solid #bca47766}
+#steps li::before{position:absolute;left:12px;top:10px;text-align:center;color:#6f5832;width:22px;counter-increment:turn;content:counter(turn)}
+#steps li:is(:first-child,:last-child){font-weight:bold;background:#ebe2c9}
+#steps li:is(:first-child,:last-child)::before{counter-increment:none;border-radius:50%;background:#24554b;color:#fff;content:"起"}
+#steps li:last-child::before{background:#913e2e;content:"终"}
+@media(max-width:580px){
+  main{flex-direction:column}
+  aside:not([hidden]){width:100%;height:40%;min-width:0}
+  aside h2{padding:6px 12px;font-size:15px}
+}
 button{background:var(--teal);color:#fff4d9;border-radius:5px;cursor:pointer}
 .map-playback{padding:0 8px 8px}
 .return-arrow,.return-station{display:block;width:25px;height:25px;background:#a63023;border:2px solid white;box-shadow:0 1px 6px #362b23aa;border-radius:50%}

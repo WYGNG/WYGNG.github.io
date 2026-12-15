@@ -56,11 +56,18 @@ export function trainLink(leg,date) {
   return url.href;
 }
 
-export function navigationLink(leg,points=[]) {
-  const place=(p,i)=>[...(points[i] || p.point || ["",""]),p.point?p.name:p.city+p.name].join(",");
-  const url=new URL("https://uri.amap.com/navigation");
-  url.search=new URLSearchParams({
-    from:place(leg.from,0),to:place(leg.to,1),mode:"car",coordinate:"gaode",src:"yugang",callnative:"1"
-  });
-  return url.href;
+// The URI needs both resolved GCJ-02 positions. Sending ",,name" can silently
+// drop a waypoint or switch to the visitor's current location.
+export function navigationLink(leg,points,native=false) {
+  if (leg.train || !Array.isArray(points)) return null;
+  const ends=[leg.from,leg.to].map((place,i)=>place.point ?? points[i]);
+  if (!ends.every(p=>Array.isArray(p) && p.length===2 && p.every(Number.isFinite)
+    && p[0]>=73 && p[0]<=136 && p[1]>=3 && p[1]<=54)) return null;
+  if (ends[0][0]===ends[1][0] && ends[0][1]===ends[1][1]) return null;
+  const waypoint=(p,i)=>{
+    const label=(p.point?p.name:p.city+p.name).replaceAll(",","，");
+    return ends[i].join(",")+","+encodeURIComponent(label);
+  };
+  return "https://uri.amap.com/navigation?from="+waypoint(leg.from,0)
+    +"&to="+waypoint(leg.to,1)+"&mode=car&policy=0&coordinate=gaode&src=yugang&callnative="+(native?"1":"0");
 }

@@ -6,11 +6,17 @@
   <meta name="referrer" content="strict-origin">
   <meta name="robots" content="noindex">
   <title>路线预览</title>
-  <link rel="stylesheet" href="route-preview.css">
+  <link rel="stylesheet" href="route-preview.css?v=2">
   <script src="amap-loader.js"></script>
-  <script type="module" src="route-preview.js"></script>
+  <script type="module" src="route-preview.js?v=2"></script>
 </head>
 <body>
-  <div id="map">请从家庭小筑中选择路线。</div>
+  <main>
+    <div id="map">请从家庭小筑中选择路线。</div>
+    <aside hidden>
+      <h2>行车指引</h2>
+      <ol id="steps" tabindex="0" aria-label="分段路线"></ol>
+    </aside>
+  </main>
 </body>
 </html>
