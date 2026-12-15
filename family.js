@@ -18,25 +18,14 @@ function element(tag, text, parent) {
   parent.append(node);
   return node;
 }
-// Compare Gregorian calendar dates in China, independently of the device's time zone.
-const dayMs = 86400000;
-function anniversary(day, today) {
-  const start = Date.parse(day);
-  const now = Date.parse(today);
-  const year = new Date(now).getUTCFullYear();
-  const original = new Date(start);
-  const onYear = y => Date.UTC(y,original.getUTCMonth(),original.getUTCDate());
-  const next = start > now ? start : onYear(year) < now ? onYear(year+1) : onYear(year);
-  return {
-    days:(now-start)/dayMs,
-    age:year-original.getUTCFullYear()-Number(onYear(year)>now),
-    until:(next-now)/dayMs,
-    next:new Date(next).toISOString().slice(0,10)
-  };
-}
-let midnight, disposeStage;
+const privateViews = ["couple","reminders"];
+let calendar, midnight, disposeStage, disposeReminders;
 function clearMoments() {
   clearTimeout(midnight);
+  disposeReminders?.();
+  disposeReminders = undefined;
+  $("reminders").hidden = true;
+  $("reminders").replaceChildren();
   disposeStage?.();
   disposeStage = undefined;
   for (const el of [$("together"),$("moments")]) {
@@ -48,11 +37,10 @@ function renderMoments() {
   clearMoments();
   if (!authenticated || volume!=="couple" || !data.has(volume)) return;
   const items = data.get(volume).items;
-  const local = Date.now()+8*3600000;
-  const today = new Date(local).toISOString().slice(0,10);
+  const {today,untilMidnight} = calendar.beijing();
   const events = ["love","wedding","birthdayLeft","birthdayRight"].map(kind => {
     const item = items.find(row => row.kind===kind);
-    return {...item,...anniversary(item.day,today),birthday:kind.startsWith("birthday")};
+    return calendar.occasion(item,today);
   });
   const hero = $("together"), panel = $("moments");
   const photo = element("img","",hero);
@@ -77,10 +65,23 @@ function renderMoments() {
     const text = element("div","",card);
     const title = element("h3",event.title,text);
     if (event.birthday) element("span",event.body,title);
-    const date = element("time",event.day.replaceAll("-","."),text);
-    date.dateTime = event.day;
+    if (event.lunar) {
+      const label=element("div","",text);
+      label.className="lunar-birth";
+      const [year,monthDay]=event.original.split("年");
+      element("span",year+"年",label);
+      element("span",monthDay,label);
+    } else {
+      const date=element("time",event.birthday ? event.original : event.day.replaceAll("-","."),text);
+      date.dateTime=event.day;
+    }
     if (event.birthday) {
-      element("p",event.age+" 岁 · "+(event.until ? "距生日 "+event.until+" 天" : "生日快乐！"),text);
+      if (event.lunar) {
+        const next=element("small",event.until?"下次公历 ":"今日公历 ",text);
+        element("time",event.next.replaceAll("-","."),next).dateTime=event.next;
+      }
+      const age=element("p",event.age+" 岁",text);
+      element("span",event.until ? "距生日 "+event.until+" 天" : "生日快乐！",age);
     } else {
       const past = event.days>=0;
       const line = element("p",past ? (event.kind==="love" ? "相恋 " : "结婚 ") : "还有 ",text);
@@ -90,7 +91,7 @@ function renderMoments() {
       element("small",caption,text);
     }
   }
-  element("small","公历 · 北京时间　｜　生肖图为 AI 创作",panel).className="moment-credit";
+  element("small","按北京时间计算　｜　生肖图为 AI 创作",panel).className="moment-credit";
   const stage = element("section","",panel);
   stage.className = "sparring";
   stage.setAttribute("aria-label","鼠兔过招");
@@ -103,7 +104,7 @@ function renderMoments() {
   });
   element("h3","相伴日记",panel).className="diary-title";
   hero.hidden = panel.hidden = false;
-  midnight = setTimeout(renderMoments,dayMs-local%dayMs+100);
+  midnight = setTimeout(renderMoments,untilMidnight+100);
 }
 function render() {
   const list = $("entries");
@@ -226,13 +227,29 @@ async function route() {
   $("entries").replaceChildren();
   $("filter").value = "";
   if (cloud) data.clear();
-  const locked = name==="couple" && !authenticated;
-  volume = Object.hasOwn(books,name) && !locked ? name : null;
+  const locked = privateViews.includes(name) && !authenticated;
+  volume = (Object.hasOwn(books,name) || name==="reminders") && !locked ? name : null;
   $("shelf").hidden = !!volume;
-  $("book").hidden = !volume;
+  $("book").hidden = !volume || volume==="reminders";
   $("notice").textContent = locked ? "请先用 GitHub 登录。" : "";
   scrollTo(0,0);
   if (!volume) return;
+  if (volume==="reminders") {
+    const host = $("reminders");
+    host.hidden = false;
+    const back = element("a","‹　返回书架",host);
+    back.href = "#shelf";
+    const status = element("p","正在整理家人的日子…",host);
+    status.setAttribute("role","status");
+    try {
+      const [view,book] = await Promise.all([import("./family-reminders.js"),api(volume)]);
+      if (token!==request) return;
+      disposeReminders = view.mountReminders(host,book.items);
+    } catch {
+      if (token===request) status.textContent = "暂时无法载入家庭提醒，请刷新重试。";
+    }
+    return;
+  }
   const [title,caption,action,categories] = books[volume];
   $("bookTitle").textContent = title;
   $("subtitle").textContent = cloud ? caption : caption+" · 试用内容仅本页可见，刷新后清空";
@@ -245,6 +262,7 @@ async function route() {
   try {
     if (cloud && !authenticated) return show("请先用 GitHub 登录。");
     const book = cloud ? await api(volume) : data.get(volume) || {items:[],sha:null};
+    if (volume==="couple") calendar = await import("./family-calendar.js");
     if (token !== request) return;
     data.set(volume,book);
     if (volume==="couple") renderMoments();
@@ -253,7 +271,8 @@ async function route() {
   } catch (e) { if (token===request) show(e.message); }
 }
 $("login").onclick = () => {
-  const book = location.hash==="#couple" ? "couple" : volume || "shelf";
+  const name = location.hash.slice(1);
+  const book = privateViews.includes(name) ? name : volume || "shelf";
   location.assign((cloud ? "" : service)+"/auth/login?book="+book);
 };
 let authenticated = false, expiry, warning, checkId = 0;
@@ -265,8 +284,8 @@ function lock() {
   clearTimeout(warning);
   data.clear();
   clearMoments();
-  $("coupleVolume").hidden = true;
-  if (volume==="couple") {
+  $("coupleVolume").hidden = $("remindersLink").hidden = true;
+  if (privateViews.includes(volume)) {
     $("shelf").hidden = false;
     $("book").hidden = true;
     volume = null;
@@ -292,7 +311,7 @@ async function checkSession() {
       return;
     }
     authenticated = true;
-    $("coupleVolume").hidden = false;
+    $("coupleVolume").hidden = $("remindersLink").hidden = false;
     $("login").hidden = true;
     $("logout").hidden = false;
     $("mode").textContent = "已登录 · 登录满 30 分钟自动锁定，请及时保存";
