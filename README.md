@@ -37,6 +37,8 @@
 
 ## 曲水流觞
 
-华语精选只保存歌曲名与平台标识。选择歌曲后加载网易云音乐或 Apple Music 官方播放器，另有平台单曲页入口。站内不托管商业录音。原创合成音乐和本地文件仍用浏览器自带播放器。
+[曲水流觞](https://wygng.github.io/#music) 与首页共用一个播放器，只播放 `assets/music/` 中随站发布的 MP3。自动播放受浏览器策略控制。新增曲目时，在 `music-library.js` 中填写文件名、曲名、配器、四舍五入后的秒数和背景图名称。请先确认音频可公开分发。
 
-曲目标识参考 [网易云音乐曲目索引](https://github.com/LindiaC/music163-mining/blob/master/song.csv) 和 [Xingyuan Charts（星愿榜单）](https://xingyuan.beer) 的[公开快照](https://github.com/gezhongjian/xingyuan-charts-data)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。仅选取部分歌曲并整理链接，快照时间为 2026-11-13T09:40:03+08:00、2026-11-17T09:40:06+08:00、2026-11-29T09:40:06+08:00、2026-12-15T11:35:06+08:00。
+六首站内主题曲沿用本站旋律，另有《送别》（John P. Ordway，Dreaming of Home and Mother）和《D大调卡农》（Johann Pachelbel）的器乐改编。所有录音均为这次重新编配、合成和混音的版本。钢琴使用 Alexander Holm 的 [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)），采样经过移调、滤波、混音与混响处理。曲目内嵌署名。
+
+运行 `node --test tests/music.test.mjs` 检查本地曲库、封面文件和播放顺序。
