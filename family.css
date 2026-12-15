@@ -158,3 +158,95 @@ select{display:block;width:100%;background:#fffaf0;color:inherit;font:inherit;pa
   .stage-scenes { gap:6px }
   .stage-scenes button { padding-inline:3px; font-size:15px; letter-spacing:.05em }
 }
+
+/* 家庭提醒 */
+.date-seal{display:inline-block;color:#ffedc8;background:#9c402f;border:3px double #e8c289;border-radius:4px;
+  padding:4px 3px;font:14px/1 KaiTi,serif;letter-spacing:.1em;writing-mode:vertical-rl;text-shadow:none}
+.reminder-link:not([hidden]){display:flex;align-items:center;gap:18px;margin-top:18px;padding:16px 26px;
+  border:1px solid #ddb879;border-radius:11px;outline:1px solid #efc88b70;outline-offset:-6px;
+  background:linear-gradient(90deg,#0d3735 8%,#123d37e0 46%,#1339348f),url(assets/autumn.webp) center 57%/cover;
+  text-shadow:0 1px 4px #112720}
+.reminder-link:hover,.reminder-link:focus-visible{outline-color:#ffe19a}
+.reminder-link strong{font:600 26px KaiTi,serif;letter-spacing:.1em}
+.reminder-link span:nth-child(3){font-size:15px}
+.reminder-link span:last-child{margin-left:auto;font-size:24px}
+#reminders{max-width:800px;margin:28px auto}
+.reminder-cover{padding:22px clamp(18px,4vw,34px) 26px;color:#fff0cc;border-radius:14px 14px 0 0;
+  border:1px solid #e6bf80;text-shadow:0 1px 5px #051d1e;
+  background:linear-gradient(110deg,#082e2bf2,#10373138 80%),linear-gradient(transparent,#0d2926cc),url(assets/autumn.webp) center 52%/cover}
+.reminder-cover h2{font:600 38px KaiTi,serif;letter-spacing:.12em;margin:20px 0 15px;padding:0;border:0}
+.reminder-cover .date-seal{margin-left:8px;vertical-align:middle;transform:rotate(5deg)}
+.reminder-nav,.reminder-next,.reminder-filters,.reminder-list li{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.reminder-nav{font-size:14px}
+.reminder-nav div{text-align:right}
+.reminder-nav time,.reminder-nav span,.lunar-birth span{display:inline-block;white-space:nowrap}
+.reminder-nav span{margin-left:6px}
+.reminder-next{border-top:1px solid #efd2938f;padding-top:14px}
+.reminder-next h3{font:600 26px/1.35 KaiTi,serif;margin:3px 0;letter-spacing:.06em;overflow-wrap:anywhere}
+.reminder-next small,.reminder-next time{font-size:14px;color:#ffe2a8}
+.next-number{white-space:nowrap;flex:none;color:#ffdfa0}
+.next-number strong{font:normal 52px/1.2 Georgia,serif}
+#reminders .paper{padding-top:20px;padding-bottom:16px}
+.reminder-filters button{flex:1;padding:7px 4px;color:#194940;background:transparent;border-color:#c6a66e;white-space:nowrap}
+.reminder-filters button:hover{background:#f4e4c6}
+.reminder-filters [aria-pressed=true]{background:#184a41;color:#fff3d3}
+.reminder-filters button:focus-visible{outline:3px solid #914330;outline-offset:2px}
+.reminder-filters span{font:15px Georgia,serif;margin-left:8px}
+.reminder-list{padding:0;margin:12px auto 0;list-style:none}
+.reminder-list li{padding:17px 4px;border-bottom:1px solid #ceb37e99}
+.reminder-list time{width:111px;text-align:center;border-right:1px solid #c6aa77;padding-right:14px}
+.reminder-list b,.reminder-list span,.reminder-list small{display:block}
+.reminder-list b{font:normal 20px Georgia,serif;color:#174c43}
+.reminder-list span,.reminder-list small{font-size:14px;color:#746044;margin-top:3px}
+.reminder-info{flex:1;min-width:0;overflow-wrap:anywhere}
+.reminder-info h3{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font:600 21px KaiTi,serif;letter-spacing:.04em;margin:0}
+.reminder-info h3 span{font:13px/1.5 KaiTi,serif;margin:0;color:#943f2f;border:1px solid #bd735c;border-radius:4px;padding:0 5px}
+.reminder-count{text-align:right;white-space:nowrap;font-size:14px;color:#27594c}
+.reminder-count strong{font:normal 26px/1.2 Georgia,serif}
+.reminder-list .soon{background:#f8e9ce}
+.reminder-list .soon :is(.reminder-count,b){color:#9a3827}
+.reminder-note{margin:14px 0 0;font-size:13px;color:#745c3a}
+.birthday small{display:block;font-size:13px;color:#715f42}
+.birthday small time{display:inline;font-size:inherit}
+.birthday p span{white-space:nowrap}
+.birthday p span::before{content:" · "}
+.reminder-info small{text-wrap:balance}
+.lunar-birth{color:#715f42;font-size:14px}
+.birthday time{letter-spacing:0;font-size:14px}
+@media(max-width:610px){
+  .reminder-link:not([hidden]){display:grid;grid-template-columns:auto 1fr auto;gap:3px 12px;margin-top:12px;padding:16px 18px}
+  .reminder-link .date-seal{grid-row:1/3}
+  .reminder-link span:last-child{grid-column:3;grid-row:1/3}
+  .reminder-link span:nth-child(3){font-size:13px}
+  .reminder-link strong{font-size:22px}
+  #reminders{margin:18px auto}
+  .reminder-nav,.reminder-next,.reminder-filters,.reminder-list li{gap:7px}
+  .reminder-nav{font-size:13px}
+  .reminder-nav a{white-space:nowrap}
+  .reminder-cover{padding:16px}
+  .reminder-cover h2{font-size:30px;margin:12px 0}
+  .reminder-next h3{font-size:21px}
+  .reminder-next time,.reminder-next small,.next-number{font-size:13px}
+  .next-number strong{font-size:36px}
+  #reminders .paper{padding:14px 10px}
+  .reminder-filters button{padding:8px 1px;font-size:14px}
+  .reminder-filters span{font-size:13px;margin-left:4px}
+  .reminder-list li{padding:14px 2px}
+  .reminder-list time{width:78px;padding-right:6px}
+  .reminder-list b{font-size:15px}
+  .reminder-list span,.reminder-list small,.reminder-count,.reminder-note{font-size:12px}
+  .reminder-info h3{font-size:17px;gap:4px;letter-spacing:0}
+  .reminder-info h3 span{font-size:11px;padding:0 3px}
+  .reminder-count strong{font-size:21px}
+}
+@media(max-width:365px){
+  .reminder-filters{gap:4px}
+  .reminder-filters button{font-size:13px}
+  .reminder-filters span{margin-left:2px;font-size:12px}
+  .reminder-list time{width:70px}
+  .reminder-list time span{white-space:nowrap;font-size:11px}
+  .reminder-list b{font-size:13px}
+  .birthday time,.birthday small,.lunar-birth{font-size:12px}
+  .birthday p span{display:block}
+  .birthday p span::before{content:""}
+}

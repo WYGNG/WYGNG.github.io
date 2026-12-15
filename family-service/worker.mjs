@@ -1,7 +1,7 @@
 // A GitHub App installed only on the private repository issues user access tokens.
 const repo = "https://api.github.com/repos/WYGNG/WYGNG-private";
 const owner = 36793022;
-const books = ["home","records","journal","couple"];
+const books = ["home","records","journal","couple","reminders"];
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const random = n => crypto.getRandomValues(new Uint8Array(n));
@@ -91,6 +91,37 @@ function hasMoments(items) {
     (!["love","birthdayLeft"].includes(role) || row.image)
   ));
 }
+async function loadBook(token,secret,book) {
+  const path=repo+"/contents/"+book+"/archive.enc";
+  const file=await github(token,path+"?ref=main");
+  if(file.status===404) return ["couple","reminders"].includes(book) ? reply({},404) : {items:[],sha:null};
+  if(!file.ok) return reply({},502);
+  const {sha,size,content}=await file.json();
+  if(size>9*1024*1024 || !/^[a-f0-9]{40}$/.test(sha)) return reply({},422);
+  // GitHub omits inline content above 1 MB. Fetch the same immutable blob.
+  let encrypted;
+  if(content) encrypted=decoder.decode(unbase(content));
+  else {
+    const blob=await github(token,repo+"/git/blobs/"+sha,{headers:{Accept:"application/vnd.github.raw+json"}});
+    if(!blob.ok) return reply({},502);
+    encrypted=await blob.text();
+  }
+  if(book==="home" && encrypted.startsWith("pending1.")) return reply({pending:true},428);
+  const items = ["home","couple","reminders"].includes(book) && encrypted.startsWith("transfer1.")
+    ? await readImport(secret,encrypted,book)
+    : await crypt(secret,book,encrypted,true);
+  if(book==="couple" && !hasMoments(items)) return reply({},422);
+  return {sha,items};
+}
+async function familyReminders(token,secret) {
+  // Read-only view: include only named dates, never diary entries or portraits.
+  const [family,couple]=await Promise.all(["reminders","couple"].map(book=>loadBook(token,secret,book)));
+  if (family instanceof Response) return family;
+  if (couple instanceof Response) return couple;
+  const relatives=family.items.map(({kind,title,day,relation,calendar})=>({kind,title,day,relation,calendar}));
+  const fixed=couple.items.filter(item=>item.kind).map(({kind,title,day})=>({kind,title,day}));
+  return reply({items:[...relatives,...fixed]});
+}
 async function handle(req,env) {
   const {pathname,origin,searchParams}=new URL(req.url);
   if(origin!==env.ORIGIN) return reply({},403);
@@ -149,27 +180,11 @@ async function handle(req,env) {
   const path=repo+"/contents/"+book+"/archive.enc";
   if(book==="home" && req.method==="POST") return prepareImport(token,env.DATA_KEY);
   if(req.method==="GET") {
-    const file=await github(token,path+"?ref=main");
-    if(file.status===404) return book==="couple" ? reply({},404) : reply({items:[],sha:null});
-    if(!file.ok) return reply({},502);
-    const {sha,size,content}=await file.json();
-    if(size>9*1024*1024 || !/^[a-f0-9]{40}$/.test(sha)) return reply({},422);
-    // GitHub omits inline content above 1 MB. Fetch the same immutable blob.
-    let encrypted;
-    if(content) encrypted=decoder.decode(unbase(content));
-    else {
-      const blob=await github(token,repo+"/git/blobs/"+sha,{headers:{Accept:"application/vnd.github.raw+json"}});
-      if(!blob.ok) return reply({},502);
-      encrypted=await blob.text();
-    }
-    if(book==="home" && encrypted.startsWith("pending1.")) return reply({pending:true},428);
-    const items = (book==="home" || book==="couple") && encrypted.startsWith("transfer1.")
-      ? await readImport(env.DATA_KEY,encrypted,book)
-      : await crypt(env.DATA_KEY,book,encrypted,true);
-    if(book==="couple" && !hasMoments(items)) return reply({},422);
-    return reply({sha,items});
+    if (book==="reminders") return familyReminders(token,env.DATA_KEY);
+    const result=await loadBook(token,env.DATA_KEY,book);
+    return result instanceof Response ? result : reply(result);
   }
-  if(req.method!=="PUT") return reply({},405);
+  if(book==="reminders" || req.method!=="PUT") return reply({},405);
   if(!req.headers.get("Content-Type")?.startsWith("application/json")) return reply({},415);
   const limit=6*1024*1024;
   if(Number(req.headers.get("Content-Length"))>limit) return reply({},413);

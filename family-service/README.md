@@ -46,3 +46,11 @@ GitHub 登录限本人数字账号 ID，私库协作者也不能登录。登录�
 每卷只读写私有仓库 main 分支指定目录中的 archive.enc，不枚举仓库里的任意文件。内容使用 AES-GCM 加密，带有卷名校验。Git 历史保留旧密文。新设备登录后读取同一卷册。每卷序列化上限 6 MB，单张图片上限 2 MB。保存冲突时先复制草稿再刷新，避免覆盖其他设备的记录。
 
 旧版住宅档案通过原站 family-legacy.html 和原档案密码恢复。旧备份、浏览器里的数据、私库中已有的散装图片及 Markdown 都不会自动导入。GitHub 用户令牌只存于服务加密的 HttpOnly 会话 Cookie，30 分钟过期。退出清除本站会话，不退出 GitHub 账号。
+
+## 家庭提醒
+
+登录后从书架或 `family.html#reminders` 进入。只读接口 `/api/reminders` 读取私库加密的 `reminders/archive.enc` 和 `couple/archive.enc`，只返回家人称谓、姓名、日期、历法和事件类型。家人生辰记录使用 `kind: "birthday"`、`relation`、`title`、`calendar` 和 `day`。农历日期按原始农历年月日保存，格式为 `YYYY-MM-DD`。只在登录后的页面内提醒，不发送推送，不写入公开的万年历或浏览器存储。
+
+两心记与家庭提醒共用 `family-calendar.js`。旧版固定记录中，左侧生日和两个纪念日按公历，右侧生日按农历。按北京时间换日，农历生日过非闰月，三十遇小月取最后一日。公历二月二十九日遇平年取二月末。母亲节为五月第二个星期日，父亲节为六月第三个星期日，七夕为农历七月初七。
+
+`lunar-years.js` 使用 [lunar-javascript 1.7.9](https://github.com/6tail/lunar-javascript) 计算 1900 至 2100 农历年各月长度。基准日是公历 1900 年 1 月 31 日。按 `LunarYear.fromYear(y).getMonthsInYear()` 的顺序记录，29 天为 S，30 天为 L，闰月改用小写。网站运行时无需访问第三方历法服务。在仓库根目录运行 `node --test tests/*.test.mjs family-service/*.test.mjs` 检查日期逻辑和登录权限。

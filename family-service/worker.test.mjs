@@ -7,7 +7,7 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   const key=()=>Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
   const env={ORIGIN:origin,CLIENT_ID:"test",CLIENT_SECRET:"mock",SESSION_KEY:key(),DATA_KEY:key()};
   const sha="b".repeat(40);
-  let transport;
+  let transport, relatives;
   let owner=0, privateRepo=true, file, tokenCalls=0, challenge;
   t.mock.method(globalThis,"fetch",async(url,options)=>{
     if(url.endsWith("/access_token")){
@@ -25,6 +25,10 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
         return Response.json({});
       }
       return Response.json({}, {status:transport?200:404});
+    }
+    if(url.includes("/contents/reminders/archive.enc")) {
+      assert.ok(!options.method || options.method==="GET");
+      return relatives ? Response.json({sha,content:relatives,size:relatives.length}):Response.json({}, {status:404});
     }
     assert.match(url,/\/contents\/(home|couple)\/archive\.enc/);
     if(options.method==="PUT"){
@@ -61,10 +65,13 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   clock.mock.restore();
   assert.equal((await call("/auth/login",cookie)).headers.get("location"),"/family.html#shelf");
   assert.equal((await call("/auth/login?book=journal",cookie)).headers.get("location"),"/family.html#journal");
+  assert.equal((await call("/auth/login?book=reminders",cookie)).headers.get("location"),"/family.html#reminders");
   assert.equal((await call("/auth/login?book=couple",cookie)).headers.get("location"),"/family.html#couple");
   assert.equal((await call("/auth/login?book=https://example.com",cookie)).headers.get("location"),"/family.html#shelf");
   assert.ok(!cookie.includes("mock-access-token"));
   assert.equal((await call("/api/home")).status,401);
+  assert.equal((await call("/api/reminders")).status,401);
+  assert.equal((await call("/api/reminders",cookie,"PUT","{}")).status,405);
   assert.equal((await call("/api/couple")).status,401);
   assert.equal((await call("/api/couple","","PUT","{}")).status,401);
   assert.equal((await call("/api/home",cookie+"bad")).status,401);
@@ -72,6 +79,7 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   privateRepo=false;
   assert.equal((await call("/api/home",cookie)).status,403);
   assert.equal((await call("/api/couple",cookie)).status,403);
+  assert.equal((await call("/api/reminders",cookie)).status,403);
   privateRepo=true;
   const items=[{title:"sample",day:"2026-02-01",body:"private test text",category:"装修",image:""}];
   const payload=JSON.stringify({items,sha:null});
@@ -122,5 +130,17 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   assert.equal((await call("/api/couple",cookie,"PUT",JSON.stringify({items:updated,sha}))).status,200);
   assert.ok(!Buffer.from(file,"base64").toString().includes("private test text"));
   assert.deepEqual(await (await call("/api/couple",cookie)).json(),{items:updated,sha});
+  assert.equal((await call("/api/reminders",cookie)).status,404);
+  const birthday={kind:"birthday",title:"样例",day:"1985-03-04",calendar:"lunar",relation:"亲属"};
+  relatives=pack("home",[birthday]);
+  assert.equal((await call("/api/reminders",cookie)).status,500);
+  relatives=pack("reminders",[birthday]);
+  const fixed=moments.map(({kind,title,day})=>({kind,title,day}));
+  for(const saved of [file,pack("couple",updated)]) {
+    file=saved;
+    const calendar=await call("/api/reminders",cookie);
+    assert.equal(calendar.headers.get("cache-control"),"no-store");
+    assert.deepEqual(await calendar.json(),{items:[birthday,...fixed]});
+  }
   assert.match((await call("/api/logout",cookie,"POST")).headers.get("set-cookie"),/Max-Age=0/);
 });
