@@ -7,7 +7,8 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   const key=()=>Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
   const env={ORIGIN:origin,CLIENT_ID:"test",CLIENT_SECRET:"mock",SESSION_KEY:key(),DATA_KEY:key()};
   const sha="b".repeat(40);
-  let transport, relatives, rooms, journey;
+  let transport, relatives, rooms, journey, shares;
+  let shareCalls=0;
   let owner=0, privateRepo=true, file, tokenCalls=0, challenge;
   t.mock.method(globalThis,"fetch",async(url,options)=>{
     if(url.endsWith("/access_token")){
@@ -16,7 +17,15 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
       assert.equal(Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(code_verifier))).toString("base64url"),challenge);
       return Response.json({access_token:"mock-access-token"});
     }
+    if (url==="https://surl.amap.com/demoStart") {
+      shareCalls++;
+      assert.equal(options.headers,undefined);
+      return Response.redirect("https://wb.amap.com/?p=B000,31.1,121.4,Demo");
+    }
     assert.equal(options.headers.Authorization,"Bearer mock-access-token");
+    if (url.includes("/contents/home/route-shares.enc")) {
+      return shares ? Response.json({sha,content:shares,size:shares.length}) : Response.json({}, {status:404});
+    }
     if(url.endsWith("/user")) return Response.json({id:owner});
     if(url.endsWith("/WYGNG-private")) return Response.json({private:privateRepo});
     if(url.includes("/contents/home/import.pub")){
@@ -149,6 +158,15 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   assert.equal(trip.headers.get("Cache-Control"),"no-store");
   assert.deepEqual(await trip.json(),{sha,items:locations});
   for(const method of ["PUT","POST"]) assert.equal((await call("/api/homecoming",cookie,method,"{}")).status,405);
+  const ref="https://surl.amap.com/demoStart";
+  shares=pack("homecoming",{start:ref});
+  assert.deepEqual((await (await call("/api/homecoming",cookie)).json()).items,locations);
+  shares=pack("route-shares",{start:ref});
+  assert.equal((await call("/api/homecoming")).status,401);
+  assert.equal(shareCalls,0);
+  const withShare=await (await call("/api/homecoming",cookie)).json();
+  assert.deepEqual(withShare.items.start,{...locations.start,share:ref,sharePoint:[121.4,31.1]});
+  assert.equal(shareCalls,1);
   // Only the authenticated point patch can change the location archive.
   const edit="/api/homecoming/points";
   const pin={sha,points:{start:[121,31]}};
@@ -162,6 +180,8 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   assert.ok(!Buffer.from(journey,"base64").toString().includes("private-unit"));
   const savedPlaces=await (await call("/api/homecoming",cookie)).json();
   assert.deepEqual(savedPlaces.items,{start:{...locations.start,point:[121,31]}});
+  assert.equal(shareCalls,1);
+  shares=undefined;
   assert.equal((await updatePin({sha,points:{start:null}})).status,200);
   assert.deepEqual((await (await call("/api/homecoming",cookie)).json()).items,locations);
   // Use a synthetic plan. A successful save must not alter other rooms,

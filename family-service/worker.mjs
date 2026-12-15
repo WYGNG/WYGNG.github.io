@@ -1,4 +1,5 @@
-import {validPoint} from "../place-points.js";
+import {validPoint,isShare} from "../place-points.js";
+import {resolveShare} from "./amap-share.mjs";
 
 // A GitHub App installed only on the private repository issues user access tokens.
 const repo = "https://api.github.com/repos/WYGNG/WYGNG-private";
@@ -119,6 +120,27 @@ async function loadBook(token,secret,book) {
   if(book==="couple" && !hasMoments(items)) return reply({},422);
   return {sha,items};
 }
+// Keep share imports separate from the editable archive. Neither a newly
+// imported link nor a failed lookup can overwrite a manually saved point.
+async function journeyWithShares(token,secret,book) {
+  try {
+    const file=await github(token,repo+"/contents/home/route-shares.enc?ref=main");
+    if (!file.ok) return book;
+    const {size,content}=await file.json();
+    if (!content || size>8192) return book;
+    const envelope=decoder.decode(unbase(content));
+    if (!envelope.startsWith("transfer1.")) return book;
+    const links=await readImport(secret,envelope,"route-shares");
+    await Promise.all(["start","jiuhua","wolong"].map(async id=>{
+      const place=book.items[id];
+      if (!place || !isShare(links[id]) || validPoint(place.point)) return;
+      place.share=links[id];
+      const point=await resolveShare(place.share);
+      if (point) place.sharePoint=point;
+    }));
+  } catch { /* Optional supplement. Preserve existing addresses on any failure. */ }
+  return book;
+}
 async function familyReminders(token,secret) {
   // Read-only view: include only named dates, never diary entries or portraits.
   const [family,couple]=await Promise.all(["reminders","couple"].map(book=>loadBook(token,secret,book)));
@@ -227,7 +249,8 @@ async function handle(req,env) {
   if(req.method==="GET") {
     if (book==="reminders") return familyReminders(token,env.DATA_KEY);
     const result=await loadBook(token,env.DATA_KEY,book);
-    return result instanceof Response ? result : reply(result);
+    if (result instanceof Response) return result;
+    return reply(book==="homecoming" ? await journeyWithShares(token,env.DATA_KEY,result) : result);
   }
   if(book==="reminders" || (book==="homecoming" && !editPoints) || req.method!=="PUT") return reply({},405);
   if(!req.headers.get("Content-Type")?.startsWith("application/json")) return reply({},415);

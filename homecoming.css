@@ -177,6 +177,7 @@
 }
 .return-addresses small{color:var(--muted);display:block;margin-bottom:4px;letter-spacing:.15em}
 .return-addresses strong{font-weight:normal;font-size:17px;overflow-wrap:anywhere}
+.return-addresses a{color:var(--teal);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--rail)}
 .return-addresses>div:last-child{text-align:right}
 #returnTrip .return-flip{width:40px;height:40px;color:var(--teal);border-radius:50%;border:1px solid var(--rail);font:24px sans-serif}
 #returnTrip .return-flip:hover{background:var(--chosen);color:var(--on)}

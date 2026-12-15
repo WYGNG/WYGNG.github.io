@@ -1,4 +1,4 @@
-import {validPoint} from "./place-points.js";
+import {validPoint,isShare} from "./place-points.js?v=2";
 
 // Only public station coordinates live here. Home POIs arrive after sign-in.
 const hongqiao = {name:"上海虹桥站",city:"上海市",point:[121.320713,31.194014],code:"AOH"};
@@ -18,9 +18,15 @@ export const destinations = {
 
 // Explicit projection keeps unit numbers out of legs, links and map messages.
 function poi(places,id) {
-  const {name,city,point}=places[id];
+  const {name,city,point,share,sharePoint}=places[id];
   if (!name || !city || typeof name!=="string" || typeof city!=="string") throw Error("地点不完整");
-  return {name,city,id,...(validPoint(point)?{point}:{})};
+  const place={name,city,id};
+  if (validPoint(point)) place.point=point;
+  else if (isShare(share)) {
+    place.share=share;
+    if (validPoint(sharePoint)) place.point=sharePoint;
+  }
+  return place;
 }
 
 export function routeFor(key,mode,places,reverse=false) {

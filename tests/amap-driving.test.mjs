@@ -113,3 +113,49 @@ test("空坐标不能当成已定位的家庭地点",async()=>{
   };
   await assert.rejects(planDrive(A,road,[[0,0],b],p=>assert.deepEqual(p,[null,b]),()=>({})),/start/);
 });
+
+test("家庭分享坐标用于往返和接驳，导航参数不携带分享码或门牌",()=>{
+  const ref="https://surl.amap.com/demoPoint";
+  const source={start:places.start,wolong:{name:"乙地",city:"乙市",share:ref,sharePoint:b}};
+  for (const reverse of [true,false]) {
+    const leg=routeFor("wolong","drive",source,reverse).legs[0];
+    const href=navigationLink(leg);
+    assert.equal(new URL(href).searchParams.get(reverse?"from":"to"),b+",乙市乙地");
+    assert.ok(!href.includes("demoPoint"));
+    assert.ok(!href.includes(places.start.unit));
+    assert.ok(navigationLink(routeFor("wolong","rail",source,reverse).legs[reverse?0:2]));
+  }
+});
+
+test("仅一端有分享坐标时，关键词查询不会替换分享位置",async()=>{
+  const calls=[];
+  const A=sdk((...args)=>{
+    const done=args.pop();
+    calls.push(args);
+    done("complete",{origin:a,destination:[118,32],routes:[{distance:500}]});
+  });
+  delete A.PlaceSearch;
+  const result=await planDrive(A,road,[null,b],()=>{},()=>({}));
+  assert.deepEqual(result.points,[a,b]);
+  assert.deepEqual(calls,[[road],[a,b]]);
+});
+
+test("地点名称未匹配时尝试精确地址解析，拒绝城市中心",async()=>{
+  let level="兴趣点";
+  const A=sdk((...args)=>{
+    const done=args.pop();
+    if(args.length===1) return done("no_data",{});
+    done("complete",{routes:[{distance:500}]});
+  });
+  A.PlaceSearch=class {search(name,cb){cb("no_data",{});}};
+  A.Geocoder=class {
+    getLocation(address,done) {
+      assert.equal(address,"甲市甲地");
+      done("complete",{geocodes:[{location:a,level,addressComponent:{city:"甲市"}}]});
+    }
+  };
+  const result=await planDrive(A,road,[null,b],()=>{},()=>({}));
+  assert.deepEqual(result.points,[a,b]);
+  level="市";
+  await assert.rejects(planDrive(A,road,[null,b],()=>{},()=>({})),/start/);
+});

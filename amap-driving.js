@@ -46,6 +46,25 @@ async function resolvePlace(PlaceSearch,{city,keyword}) {
   });
 }
 
+// Long residential names can fail POI text search but still geocode. A
+// generic city, district, street or township result is not a home address.
+async function geocode(Geocoder,{city,keyword}) {
+  const lookup=new Geocoder({city});
+  return new Promise(resolve=>{
+    const timer=setTimeout(()=>resolve(null),4000);
+    lookup.getLocation(city+keyword,(state,data)=>{
+      clearTimeout(timer);
+      const rows=data?.geocodes;
+      if (state!=="complete" || rows?.length!==1) return resolve(null);
+      const [row]=rows;
+      const point=coordinates(row);
+      const local=row.addressComponent?.city || row.addressComponent?.province;
+      if (typeof local==="string" && local.replace(/市$/,"")!==city.replace(/市$/,"")) return resolve(null);
+      resolve(validPoint(point) && /^(兴趣点|门牌号|住宅区|小区|单元号)$/.test(row.level) ? point : null);
+    });
+  });
+}
+
 function requestRoute(A,driving,road,points) {
   return new Promise((resolve,reject)=>{
     const timer=setTimeout(()=>reject(Error("network")),10000);
@@ -76,11 +95,31 @@ export async function planDrive(A,road,pins,onPoints,createMap) {
       const found=await Promise.allSettled(road.map((p,i)=>points[i] || resolvePlace(PlaceSearch,p)));
       points=found.map((r,i)=>r.value ?? points[i]);
       placeError=found.find(r=>r.status==="rejected")?.reason?.message;
-    } catch { /* The keyword overload of Driving also resolves names. */ }
+    } catch { /* Try the address geocoder next. */ }
+    if (!points.every(Boolean) && !["auth","quota"].includes(placeError)) {
+      try {
+        const Geocoder=await plugin(A,"Geocoder");
+        points=await Promise.all(road.map((p,i)=>points[i] || geocode(Geocoder,p)));
+      } catch { /* Driving also supports a keyword lookup. */ }
+    }
   }
   if (points.some(Boolean)) onPoints(points);
   const Driving=await plugin(A,"Driving");
   const map=createMap();
+  // A keyword search re-resolves both names. If only one location is known,
+  // use its result for the missing end only. Always draw from the trusted pin.
+  if (points.some(Boolean) && !points.every(Boolean)) {
+    const lookup=await requestRoute(A,new Driving({}),road,points);
+    if (lookup.state==="complete" && lookup.result) {
+      points=drivingPoints(lookup.result).map((p,i)=>points[i] || (validPoint(p) ? p : null));
+    }
+    if (!points.every(Boolean)) {
+      const code=reason(lookup.result);
+      if (code!=="route") throw Error(code);
+      throw Error(placeError || (points[0] ? "end" : "start"));
+    }
+    onPoints(points);
+  }
   const driving=new Driving({map,autoFitView:true});
   const {state,result}=await requestRoute(A,driving,road,points);
   const route=result?.routes?.[0];

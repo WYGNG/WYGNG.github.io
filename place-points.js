@@ -21,3 +21,7 @@ export function parsePoint(input,side) {
   const p=[Number(pair[1]),Number(pair[2])];
   return validPoint(p)?p:null;
 }
+
+export function isShare(value) {
+  return typeof value==="string" && /^https:\/\/surl\.amap\.com\/[A-Za-z0-9_-]{4,64}$/.test(value);
+}

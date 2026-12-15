@@ -281,7 +281,7 @@ async function route() {
     const status = element("p",journey ? "正在展开归途画卷…" : "正在整理家人的日子…",host);
     status.setAttribute("role","status");
     try {
-      const [view,book] = await Promise.all([journey ? import("./homecoming.js?v=5") : import("./family-reminders.js"),api(volume)]);
+      const [view,book] = await Promise.all([journey ? import("./homecoming.js?v=6") : import("./family-reminders.js"),api(volume)]);
       if (token!==request) return;
       if (journey) {
         const root = document.createElement("div");
