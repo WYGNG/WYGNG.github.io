@@ -9,8 +9,7 @@ const data = new Map();
 let volume, editing, dirty = false, saving = false, request = 0, temporary = false;
 // Cloud builds replace the mode marker. Pages never sends drafts to another host.
 const cloud = false;
-const service = "";
-if (service && !cloud) $("login").textContent = "GitHub 登录";
+const service = "https://yugang-family.yugang.workers.dev";
 const show = text => { $("feedback").textContent = text; };
 function element(tag, text, parent) {
   const node = document.createElement(tag);
@@ -157,11 +156,7 @@ async function route() {
   } catch (e) { if (token===request) show(e.message); }
 }
 $("login").onclick = () => {
-  if (cloud || service) location.assign((cloud ? "" : service)+"/auth/login?book="+(volume || "shelf"));
-  else {
-    $("notice").textContent = "GitHub 登录尚未接通。可以试用三卷，内容仅在当前页面保留。";
-    $("notice").scrollIntoView({block:"nearest"});
-  }
+  location.assign((cloud ? "" : service)+"/auth/login?book="+(volume || "shelf"));
 };
 let authenticated = false, expiry, warning, checkId = 0;
 function lock() {

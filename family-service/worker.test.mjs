@@ -51,6 +51,9 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   assert.equal((await call("/api/home",cookie)).status,401);
   assert.deepEqual(await (await call("/api/session",cookie)).json(),{remaining:0});
   clock.mock.restore();
+  assert.equal((await call("/auth/login",cookie)).headers.get("location"),"/family.html#shelf");
+  assert.equal((await call("/auth/login?book=journal",cookie)).headers.get("location"),"/family.html#journal");
+  assert.equal((await call("/auth/login?book=https://example.com",cookie)).headers.get("location"),"/family.html#shelf");
   assert.ok(!cookie.includes("mock-access-token"));
   assert.equal((await call("/api/home")).status,401);
   assert.equal((await call("/api/home",cookie+"bad")).status,401);
