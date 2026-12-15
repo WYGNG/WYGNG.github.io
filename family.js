@@ -1,235 +1,178 @@
 "use strict";
-const el = id => document.getElementById(id);
-const tell = text => { el("message").textContent = text; };
-const limit = 20 * 1024 * 1024;
-let db, record, key, plans = [], timer, generation = 0, dirty = false, busy = false;
-
-function readVault() {
-  return new Promise((resolve, reject) => {
-    const open = indexedDB.open("family-v1", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("vault");
-    open.onerror = reject;
-    open.onsuccess = () => {
-      db = open.result;
-      const get = db.transaction("vault").objectStore("vault").get(1);
-      get.onerror = reject;
-      get.onsuccess = () => resolve(get.result);
-    };
-  });
+const $ = id => document.getElementById(id);
+const books = {
+  home: ["家庭住宅", "户型图、家具尺寸与装修进度", "添加方案", ["户型图","家具布局","装修记录"], "写下第一份住宅方案，附上图纸，点击图片可放大。"],
+  records: ["人生档案", "把重要的日子，按年月收进长卷", "记录经历", ["成长","求学","工作","旅行","纪念"], "从一个值得记住的日子开始，记录会按日期排列。"],
+  journal: ["私人日记", "记下今日所见，留给日后的自己", "写篇日记", ["日常","随笔","心事","读书"], "此卷尚未落笔。今天有什么想记住的事？"]
+};
+const data = new Map();
+let volume, editing, dirty = false, saving = false, request = 0, temporary = false;
+// Cloud builds replace the mode marker. Pages never sends drafts to another host.
+const cloud = false;
+const service = "";
+if (service && !cloud) $("login").textContent = "GitHub 登录";
+const show = text => { $("feedback").textContent = text; };
+function element(tag, text, parent) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
 }
-
-// Check the revision inside the write transaction so a stale tab can't overwrite edits.
-function store(bytes, revision) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction("vault", "readwrite");
-    const vault = tx.objectStore("vault");
-    const check = vault.get(1);
-    check.onsuccess = () => {
-      if (check.result?.revision !== revision) return tx.abort();
-      vault.put({bytes, revision: (revision || 0) + 1}, 1);
-    };
-    tx.onabort = reject;
-    tx.oncomplete = () => resolve({bytes, revision: (revision || 0) + 1});
-  });
-}
-
-// .shj v1: 16-byte salt, 12-byte nonce, authenticated ciphertext including tag.
-async function derive(password, salt) {
-  const raw = await crypto.subtle.importKey("raw", new TextEncoder().encode(password),
-    "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({name:"PBKDF2", hash:"SHA-256", iterations:600000, salt},
-    raw, {name:"AES-GCM", length:256}, false, ["encrypt", "decrypt"]);
-}
-
-async function seal(data, secret, salt) {
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const body = new TextEncoder().encode(JSON.stringify(data));
-  const cipher = await crypto.subtle.encrypt({name:"AES-GCM", iv}, secret, body);
-  const bytes = new Uint8Array(28 + cipher.byteLength);
-  bytes.set(salt);
-  bytes.set(iv, 16);
-  bytes.set(new Uint8Array(cipher), 28);
-  return bytes;
-}
-
-function lock() {
-  generation++;
-  clearTimeout(timer);
-  key = null;
-  plans = [];
-  dirty = false;
-  el("desk").hidden = true;
-  el("plans").replaceChildren();
-  for (const id of ["files","title","notes","backup","archivePass"]) el(id).value = "";
-  el("restore").hidden = false;
-  el("pick").hidden = !!record;
-  el("backup").required = !record;
-  el("local").open = false;
-  tell("");
-}
-
-function activity() {
-  clearTimeout(timer);
-  if (key) timer = setTimeout(lock, 300000);
-}
-
-function changed() {
-  dirty = true;
-  tell("有未保存的修改，请点击「加密保存」。");
-}
-
-function draw() {
-  const list = el("plans");
+function render() {
+  const list = $("entries");
   list.replaceChildren();
-  if (!plans.length) list.textContent = "还没有图纸，请从本机添加。";
-  plans.forEach(({name, src}, i) => {
-    const figure = document.createElement("figure");
-    const frame = document.createElement("div");
-    const img = new Image();
-    img.alt = name;
-    img.src = src;
-    img.onclick = () => img.classList.toggle("large");
-    const bar = document.createElement("div");
+  const query = $("filter").value.trim().toLowerCase();
+  const items = data.get(volume)?.items || [];
+  for (const item of items) {
+    if (![item.title,item.body,item.category,item.day].join(" ").toLowerCase().includes(query)) continue;
+    const article = element("article","",list);
+    const bar = element("div","",article);
     bar.className = "bar";
-    bar.textContent = name + " · 点击图纸缩放";
-    const remove = document.createElement("button");
-    remove.textContent = "移除";
-    remove.onclick = () => {
-      if (!busy && confirm("移除这张图纸？加密保存后生效。")) {
-        plans.splice(i, 1);
-        changed();
-        draw();
-      }
-    };
-    frame.append(img);
-    bar.append(remove);
-    figure.append(frame, bar);
-    list.append(figure);
+    element("small",item.day+"　·　"+item.category,bar);
+    element("button","编辑",bar).onclick = () => edit(item);
+    element("h3",item.title,article);
+    if (item.image) {
+      const frame = element("figure","",article);
+      const box = element("div","",frame);
+      const img = element("img","",box);
+      img.alt = item.title;
+      img.src = item.image;
+      img.onclick = () => img.classList.toggle("large");
+    }
+    element("p",item.body,article);
+  }
+  if (!list.childElementCount) element("p",query ? "没有找到符合条件的记录。" : books[volume][4],list).className="empty";
+}
+function closeEditor() {
+  $("editor").reset();
+  $("editor").hidden = true;
+  editing = null;
+  dirty = false;
+  $("new").disabled = false;
+  show("");
+}
+function discard() {
+  return !saving && (!dirty || confirm("放弃未收录的修改？"));
+}
+function edit(item) {
+  if (!discard()) return;
+  closeEditor();
+  editing = item;
+  $("new").disabled = true;
+  $("editor").hidden = false;
+  $("subject").value = item?.title || "";
+  $("body").value = item?.body || "";
+  const now = new Date();
+  $("day").value = item?.day || new Date(now - now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  $("category").value = item?.category || books[volume][3][0];
+  $("removeLabel").hidden = !item?.image;
+  $("subject").focus();
+}
+function readImage(file) {
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(file);
   });
 }
-
-async function run(task, error) {
-  if (busy) return;
-  busy = true;
-  const token = generation;
-  const controls = document.querySelectorAll("input,textarea,button:not(#lock)");
-  controls.forEach(item => item.disabled = true);
-  try {
-    await task(() => token === generation);
-  } catch {
-    if (token === generation) tell(error);
-  } finally {
-    busy = false;
-    controls.forEach(item => item.disabled = false);
-  }
+async function api(path, options = {}) {
+  const response = await fetch("/api/"+path, {cache:"no-store", ...options});
+  if (response.status === 401) throw Error("请先用 GitHub 登录。");
+  if (response.status === 409) throw Error("另一台设备已更新本卷，请保留草稿并刷新。");
+  if (!response.ok) throw Error("暂时无法访问私人档案，请检查登录权限和网络。");
+  return response.json();
 }
-
-async function decrypt(bytes, secret) {
-  return crypto.subtle.decrypt({name:"AES-GCM", iv:bytes.slice(16,28)},
-    secret, bytes.subarray(28));
-}
-
-async function openArchive(bytes, secret, current) {
-  const plain = await decrypt(bytes, secret);
-  if (!current()) return;
-  const data = JSON.parse(new TextDecoder().decode(plain));
-  if (typeof data.title !== "string" || typeof data.notes !== "string" ||
-      !data.plans.every(p => typeof p.name === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(p.src))) throw Error();
-  if (!record) record = await store(bytes);
-  if (!current()) return;
-  key = secret;
-  plans = data.plans;
-  el("title").value = data.title;
-  el("notes").value = data.notes;
-  el("restore").hidden = true;
-  el("desk").hidden = false;
-  draw();
-  activity();
-  tell("");
-}
-
-el("restore").onsubmit = event => {
+$("editor").onsubmit = async event => {
   event.preventDefault();
-  const password = el("archivePass").value;
-  el("archivePass").value = "";
-  const file = el("backup").files[0];
-  run(async current => {
-    if (file && file.size > 32 * 1024 * 1024) throw Error();
-    const bytes = record?.bytes || new Uint8Array(await file.arrayBuffer());
-    const secret = await derive(password, bytes.slice(0,16));
-    if (!current()) return;
-    await openArchive(bytes, secret, current);
-    el("backup").value = "";
-  }, "无法打开，请核对备份和原档案密码。");
-};
-
-el("files").onchange = event => {
-  const files = Array.from(event.target.files);
-  event.target.value = "";
-  if (!files.length) return;
-  const size = [...plans,...files].reduce((total, item) => total + item.size, 0);
-  if (size > limit) return tell("图纸合计不能超过 20 MB。");
-  run(async current => {
-    const added = [];
-    for (const file of files) {
-      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw Error();
-      const src = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = reject;
-        reader.onload = () => resolve(reader.result);
-        reader.readAsDataURL(file);
-      });
-      const image = new Image();
-      image.src = src;
-      await image.decode();
-      if (!current()) return;
-      added.push({name:file.name, size:file.size, src});
-    }
-    plans.push(...added);
-    draw();
-    changed();
-  }, "无法读取图纸，请选择有效的 PNG、JPEG 或 WebP 图片。");
-};
-
-el("save").onclick = () => run(async current => {
-  tell("正在加密…");
-  const data = {title:el("title").value, notes:el("notes").value, plans};
-  const bytes = await seal(data, key, record.bytes.slice(0,16));
-  if (!current()) return;
-  record = await store(bytes, record.revision);
-  if (!current()) return;
-  dirty = false;
-  tell("已加密保存到当前浏览器。");
-}, "保存失败。请检查可用空间或其他标签页的修改。");
-
-el("export").onclick = () => {
-  if (dirty) return tell("请先保存修改，再导出备份。");
-  const link = document.createElement("a");
-  link.download = "家庭小筑.shj";
-  link.href = URL.createObjectURL(new Blob([record.bytes]));
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-};
-el("title").oninput = el("notes").oninput = changed;
-el("lock").onclick = () => {
-  if (!dirty || confirm("锁定会丢弃未保存的修改，继续吗？")) lock();
-};
-for (const event of ["pointerdown","keydown","scroll","input"]) {
-  document.addEventListener(event, activity, {capture:true, passive:true});
-}
-window.addEventListener("pagehide", lock);
-window.addEventListener("beforeunload", event => {
-  if (dirty) { event.preventDefault(); event.returnValue = ""; }
-});
-async function start() {
+  if (saving) return;
+  const title = $("subject").value.trim();
+  if (!title) return show("请填写标题。");
+  const file = $("image").files[0];
+  if (file && (file.size > 2*1024*1024 || !/^image\/(png|jpeg|webp)$/.test(file.type))) return show("请选择 2 MB 以内的 PNG、JPEG 或 WebP 图片。");
+  saving = true;
+  const controls = $("editor").querySelectorAll("input,select,textarea,button");
+  controls.forEach(n => n.disabled = true);
   try {
-    if (!crypto.subtle) throw Error();
-    record = await readVault();
-    // Retire the old device-wrapped key without changing the encrypted archive.
-    if (record?.device) record = await store(record.bytes, record.revision);
-    lock();
-  } catch {
-    tell("无法使用本机加密存储，请通过 HTTPS 打开并允许网站存储数据。");
+    const image = file ? await readImage(file) : $("remove").checked ? "" : editing?.image || "";
+    if (file) {
+      const check = new Image();
+      check.src = image;
+      await check.decode();
+    }
+    const item = {title, day:$("day").value, category:$("category").value, body:$("body").value, image};
+    const book = data.get(volume);
+    const items = [item,...book.items.filter(row => row!==editing)].sort((a,b)=>b.day.localeCompare(a.day));
+    const body = JSON.stringify({items,sha:book.sha});
+    if (new Blob([body]).size > 6*1024*1024) return show("本卷已超过 6 MB，请减小附图。");
+    const sha = cloud ? (await api(volume,{method:"PUT",headers:{"Content-Type":"application/json"},body})).sha : null;
+    data.set(volume,{items,sha});
+    temporary = !cloud;
+    closeEditor();
+    $("filter").value = "";
+    render();
+    show(cloud ? "已保存至私人档案。" : "已加入本次浏览，刷新后清空。");
+  } catch (e) {
+    show(e.name==="Error" ? e.message : "收录失败，请检查图片和网络。");
+  } finally {
+    saving = false;
+    controls.forEach(n => n.disabled = false);
   }
+};
+async function route() {
+  const name = location.hash.slice(1);
+  if (!discard()) return history.replaceState(null,"","#"+volume);
+  const token = ++request;
+  closeEditor();
+  volume = Object.hasOwn(books,name) ? name : null;
+  $("shelf").hidden = !!volume;
+  $("book").hidden = !volume;
+  $("notice").textContent = "";
+  scrollTo(0,0);
+  if (!volume) return;
+  const [title,caption,action,categories] = books[volume];
+  $("bookTitle").textContent = title;
+  $("subtitle").textContent = cloud ? caption : caption+" · 试用内容仅本页可见，刷新后清空";
+  $("new").textContent = action;
+  $("submit").textContent = cloud ? "保存到私人档案" : "预览本条记录";
+  $("filter").value = "";
+  $("category").replaceChildren(...categories.map(c=>new Option(c,c)));
+  $("entries").replaceChildren();
+  const cover = document.querySelector('a[href="#'+volume+'"] img');
+  $("book").style.setProperty("--cover",'url("'+cover.src+'")');
+  $("new").disabled = $("filter").disabled = true;
+  try {
+    const book = cloud ? await api(volume) : data.get(volume) || {items:[],sha:null};
+    if (token !== request) return;
+    data.set(volume,book);
+    $("new").disabled = $("filter").disabled = false;
+    render();
+  } catch (e) { if (token===request) show(e.message); }
 }
-start();
+$("login").onclick = () => {
+  if (cloud || service) location.assign((cloud ? "" : service)+"/auth/login?book="+(volume || "shelf"));
+  else {
+    $("notice").textContent = "GitHub 登录尚未接通。可以试用三卷，内容仅在当前页面保留。";
+    $("notice").scrollIntoView({block:"nearest"});
+  }
+};
+if (cloud) {
+  $("mode").textContent = "私人档案 · 仅授权账号可读写";
+  $("login").textContent = "GitHub 登录";
+  $("logout").hidden = false;
+  $("logout").onclick = async () => {
+    if (!discard()) return;
+    try { await api("logout",{method:"POST"}); dirty=false; location.replace("/family.html"); }
+    catch (e) { $("notice").textContent = e.message; }
+  };
+}
+$("new").onclick = () => edit(null);
+$("editor").oninput = () => { dirty=true; };
+$("cancel").onclick = () => { if (discard()) closeEditor(); };
+$("filter").oninput = render;
+window.addEventListener("hashchange",route);
+window.addEventListener("beforeunload",e=>{
+  if (temporary || dirty || saving) { e.preventDefault(); e.returnValue=""; }
+});
+window.addEventListener("pageshow",e=>{if (e.persisted && cloud) location.reload();});
+route();
