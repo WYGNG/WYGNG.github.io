@@ -12,8 +12,9 @@ const chapters=[
   [1.93,"张江的夜幕亮起一扇扇窗。工作有了新的篇章，长卷也为明天留下空白。"]
 ];
 const digits="一二三四五六七八九十";
-const cover=i=>"assets/chapters/chapter-"+String(i+1).padStart(2,"0")+".webp";
-const town=i=>i<6?"安徽 · 青阳":i===6?"安徽 · 合肥":i===7?"苏州 · 独墅湖":"上海 · 张江";
+export const cover=i=>"assets/chapters/chapter-"+String(i+1).padStart(2,"0")+".webp";
+export const town=i=>i<6?"安徽 · 青阳":i===6?"安徽 · 合肥":i===7?"苏州 · 独墅湖":"上海 · 张江";
+export const passage=i=>chapters[i][1];
 const city=i=>i<6?"池州":i===6?"合肥":i===7?"苏州":"上海";
 
 // Draw articulated limbs in a local coordinate system. The planted foot

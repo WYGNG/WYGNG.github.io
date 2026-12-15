@@ -1,12 +1,114 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>山河入夢 · 语港</title><link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=1"><meta name="theme-color" content="#963e30"><link rel="stylesheet" href="style.css?v=30"><link rel="stylesheet" href="atlas.css?v=2"><link rel="stylesheet" href="music.css?v=3"><link rel="stylesheet" href="life-scroll.css"></head><body><div class="backdrop" aria-hidden="true"><div id="bgA" class="bg-layer visible"></div><div id="bgB" class="bg-layer"></div><div class="veil"></div><div class="cloud"></div><div class="weather-fx"></div></div><div class="scene-tools"><button id="prevScene" aria-label="上一幅背景">‹</button><span id="sceneLabel">山河 · 01</span><button id="nextScene" aria-label="下一幅背景">›</button><button id="autoScene" aria-pressed="true">暂停轮播</button><button id="motion" aria-pressed="true">关闭动效</button><button id="enjoyScene" aria-pressed="false">赏景</button></div><aside class="corner date-corner"><button data-page="dates" class="corner-title">歲時記 · 萬年曆</button><div id="today"></div><div id="dateUpcoming"></div><button data-page="dates" class="corner-more">节日与纪念日 ›</button></aside><aside class="corner weather-corner"><button data-page="weather" class="corner-title">觀天象 · 城市天氣</button><div id="homeWeather">天气读取中</div><div id="homeCities"></div><div id="homeForecast"></div><button data-page="weather" class="corner-more">详细天气 ›</button></aside><header><small>WYGNG · 天地一卷</small><h1>山河入夢<sup>語港</sup></h1><div class="subtitle">浮 生 長 卷</div><p>天地为卷，岁月为墨</p></header><section class="hero"><nav id="left"></nav><div class="scene">
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>山河入夢 · 语港</title><link rel="icon" type="image/svg+xml" href="/assets/favicon.svg?v=1"><meta name="theme-color" content="#963e30"><link rel="stylesheet" href="style.css?v=30"><link rel="stylesheet" href="atlas.css?v=2"><link rel="stylesheet" href="music.css?v=3"><link rel="stylesheet" href="life-scroll.css"><link rel="stylesheet" href="handscroll.css"></head><body><div class="backdrop" aria-hidden="true"><div id="bgA" class="bg-layer visible"></div><div id="bgB" class="bg-layer"></div><div class="veil"></div><div class="cloud"></div><div class="weather-fx"></div></div>
+<div id="summit" tabindex="-1">
+<div class="scene-tools"><button id="prevScene" aria-label="上一幅背景">‹</button><span id="sceneLabel">山河 · 01</span><button id="nextScene" aria-label="下一幅背景">›</button><button id="autoScene" aria-pressed="true">暂停轮播</button><button id="motion" aria-pressed="true">关闭动效</button><button id="enjoyScene" aria-pressed="false">赏景</button></div><div class="cover-sky"><div class="corner-pair"><aside class="corner date-corner"><button data-page="dates" class="corner-title">歲時記 · 萬年曆</button><div id="today"></div><div id="dateUpcoming"></div><button data-page="dates" class="corner-more">节日与纪念日 ›</button></aside><aside class="corner weather-corner"><button data-page="weather" class="corner-title">觀天象 · 城市天氣</button><div id="homeWeather">天气读取中</div><div id="homeCities"></div><div id="homeForecast"></div><button data-page="weather" class="corner-more">详细天气 ›</button></aside></div><header><small>WYGNG · 天地一卷</small><h1>山河入夢<sup>語港</sup></h1><div class="subtitle">浮 生 長 卷</div><p>天地为卷，岁月为墨</p></header></div><section class="hero"><nav id="left"></nav><div class="scene">
 <form class="bing-search" role="search" aria-label="Bing 网页搜索" action="https://www.bing.com/search" method="get" target="_blank" rel="noopener noreferrer">
   <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
   <input type="search" id="bingQuery" name="q" aria-label="Bing 搜索关键词" aria-keyshortcuts="/" placeholder="用 Bing 搜索网页" enterkeyhint="search" autocomplete="off" required pattern=".*\S.*" title="请输入搜索关键词">
   <kbd aria-hidden="true">/</kbd>
   <button type="submit" aria-label="在新标签页用 Bing 搜索">搜索</button>
 </form>
-<span>山河万里 · 浮生一梦</span><button data-page="life" class="enter">入 梦</button></div><nav id="right"></nav></section><div id="panel" class="panel" hidden><button id="closePanel" aria-label="关闭栏目">× 返回山河</button><main id="main" tabindex="-1"></main></div><footer><div class="record-disc" aria-hidden="true">♪</div><div class="music-title">曲水流觞<small id="trackTitle">Inventing Flight</small></div><audio id="audio" controls preload="none" aria-label="曲水流觞"></audio><button id="prevTrack" aria-label="上一曲">Ⅰ◀</button><button id="next" aria-label="下一曲">▶Ⅰ</button><button id="musicAuto" aria-pressed="true">自动音乐</button><button data-page="music">歌单</button></footer><div class="bottom-links"><button data-page="library">藏书阁</button><button data-page="social">四海知音</button><button data-page="letters">寄往未来的信</button><button data-page="weather">天时历象</button><button data-page="memories">历史上的今天</button></div><div class="season-picker" role="group" aria-label="四季与风景"><button data-season="0">春</button><button data-season="1">夏</button><button data-season="2">秋</button><button data-season="3">冬</button>
+<span>山河万里 · 浮生一梦</span><button data-page="life" class="enter">入 梦</button></div><nav id="right"></nav></section>
+<div class="season-picker" role="group" aria-label="四季与风景"><button data-season="0">春</button><button data-season="1">夏</button><button data-season="2">秋</button><button data-season="3">冬</button>
 <button data-vista="4" aria-keyshortcuts="C" title="上海黄浦江（C）"><kbd>C</kbd>上海</button>
 <button data-vista="5" aria-keyshortcuts="J" title="九华山天台峰（J）"><kbd>J</kbd>九华山</button>
 <button data-vista="6" aria-keyshortcuts="S" title="未来海滨城市（S）"><kbd>S</kbd>海滨</button>
-<button data-vista="7" aria-keyshortcuts="W" title="南阳卧龙岗（W）"><kbd>W</kbd>卧龙岗</button></div><script src="vistas.js"></script><script src="landscape.js?v=2"></script><script src="lakeside.js?v=2"></script><script src="app.js?v=33"></script><script src="games.js?v=21"></script><script src="weather.js?v=25"></script><script type="module" src="music.js?v=3"></script><script src="dates.js?v=21"></script><div class="site-stats" aria-label="网站统计"><span>山河足印</span><span>总访问 <b id="busuanzi_value_site_pv">读取中</b></span><span>访客 <b id="busuanzi_value_site_uv">读取中</b></span><span>本机访问 <b id="localVisits">—</b></span><span>本地日录 <b id="localRecords">—</b></span></div><script src="stats.js?v=21"></script><script src="amap-loader.js"></script><script src="travel.js?v=27"></script><script src="study.js?v=21"></script></body></html>
+<button data-vista="7" aria-keyshortcuts="W" title="南阳卧龙岗（W）"><kbd>W</kbd>卧龙岗</button></div>
+<footer><div class="record-disc" aria-hidden="true">♪</div><div class="music-title">曲水流觞<small id="trackTitle">Inventing Flight</small></div><audio id="audio" controls preload="none" aria-label="曲水流觞"></audio><button id="prevTrack" aria-label="上一曲">Ⅰ◀</button><button id="next" aria-label="下一曲">▶Ⅰ</button><button id="musicAuto" aria-pressed="true">自动音乐</button><button data-page="music">歌单</button></footer><div class="bottom-links"><button data-page="library">藏书阁</button><button data-page="social">四海知音</button><button data-page="letters">寄往未来的信</button><button data-page="weather">天时历象</button><button data-page="memories">历史上的今天</button></div>
+  <button class="roll-down" data-scroll="chronicle">向下探索<i></i></button>
+</div>
+
+<div id="handscroll">
+  <section id="chronicle" class="paper-reach" aria-labelledby="chronicleTitle" tabindex="-1">
+    <div class="paper-hills" aria-hidden="true"></div>
+    <div class="paper-mist" aria-hidden="true"></div>
+    <div class="roll-content">
+      <h2 id="chronicleTitle" class="roll-title">浮生长卷<small>行记</small></h2>
+      <dl class="roll-numbers" data-rise>
+        <div><dt>人生年轮</dt><dd><b id="rollYears">—</b> 年</dd></div>
+        <div><dt>到访城市</dt><dd><b id="rollCities">—</b> 城</dd></div>
+        <div><dt>省级行政区</dt><dd><b id="rollProvinces">—</b> 个</dd></div>
+        <div><dt>人生篇章</dt><dd><b id="rollVolumes">—</b> 卷</dd></div>
+      </dl>
+      <div class="roll-timeline" id="yearTrail" role="group" aria-label="选择人生篇章" data-rise></div>
+      <div class="paper-spread" data-rise>
+        <div class="volume-leaf">
+          <div class="roll-heading"><h3>人生十卷</h3><button data-page="life">编年史 ↗</button></div>
+          <a class="chapter-window" id="chapterWindow" href="#lifescroll">
+            <img alt="" id="chapterArt" loading="lazy">
+            <span id="chapterNumber"></span>
+            <div aria-live="polite"><small id="chapterSpan"></small><strong id="chapterName"></strong></div>
+            <span class="open-chapter">展卷 →</span>
+          </a>
+          <p id="chapterCaption"></p>
+          <div class="caption-foot"><small>封面为 AI 创作</small><button id="countDays">算算我的人生天数 ↗</button></div>
+        </div>
+        <div class="map-leaf">
+          <div class="roll-heading"><h3>山河足迹</h3><button data-page="travel">完整地图 ↗</button></div>
+          <button class="roll-map" data-page="travel" aria-label="打开山河足迹地图">
+            <svg id="rollAtlas" aria-hidden="true"></svg>
+            <span id="mapWait">正在铺开山河图…</span>
+          </button>
+          <div class="roll-key"><span>到访</span><span>常驻</span><small id="mapYears"></small></div>
+        </div>
+      </div>
+    </div>
+    <div class="roll-water" aria-hidden="true">
+      <div class="water-lines"></div>
+      <svg class="paper-boat" viewBox="0 0 164 100" fill="#143f3b">
+        <path d="M3 79Q90 89 156 76L138 92H23Z M42 81Q47 46 82 54Q102 56 106 83Z"/>
+        <path d="M49 77Q52 52 76 56Q59 57 58 78M68 79Q73 48 88 61M4 83L153 80" fill="none" stroke="#e6c78a" stroke-width="2"/>
+        <path d="M114 68L118 40Q124 33 131 43L135 70L132 83H127L125 64L120 83H114L118 68Z M112 35L125 27L140 36Z"/>
+        <circle cx="125" cy="37" r="5"/>
+        <path d="M124 47L142 54M135 21L150 96" stroke="#143f3b" stroke-width="3"/>
+        <path d="M2 96H118M106 99H162" stroke="#f7d78c"/>
+      </svg>
+    </div>
+    <div class="roll-pines" aria-hidden="true"></div>
+  </section>
+
+  <section id="gatherings" class="night-reach" aria-labelledby="gatherTitle" tabindex="-1">
+    <div class="roll-content">
+      <h2 id="gatherTitle" class="roll-title">山河拾光<small>小集</small></h2>
+      <div class="season-painting" data-rise>
+        <img id="scenePrint" alt="" loading="lazy">
+        <div class="scene-poem">
+          <small>四季画廊</small>
+          <h3 id="scenePoem" aria-live="polite"></h3>
+          <button id="viewSeason">去首页赏景 →</button>
+        </div>
+        <div class="season-seals" role="group" aria-label="选一幅四季画作"></div>
+      </div>
+      <div class="gather-grid" data-rise>
+        <div class="photo-leaf">
+          <div class="roll-heading"><h3>光影选</h3><small>摄影 · 从人间到星海</small></div>
+          <div class="photo-prints" id="publicPrints"></div>
+        </div>
+        <div class="notes-leaf">
+          <div class="roll-heading"><h3>技术手记</h3><button data-page="blog">技术问道 ↗</button></div>
+          <div id="essayList" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="almanac-strip" data-rise>
+        <button id="todayCard" data-page="memories"><strong>历史上的今天</strong><span id="pastJourney">翻开本机日录</span><i>↗</i></button>
+        <button id="songCard"><strong>今日一曲</strong><span id="pickedSong"></span><i>▷</i></button>
+      </div>
+      <button data-scroll="summit" class="to-summit">↑　回到山河</button>
+    </div>
+  </section>
+</div>
+<aside id="scrollRail" aria-label="首页分卷">
+  <button data-scroll="summit" aria-label="返回山河入梦">山河</button>
+  <button data-scroll="chronicle" aria-label="前往浮生长卷">长卷</button>
+  <button data-scroll="gatherings" aria-label="前往山河拾光">拾光</button>
+</aside>
+<div id="tinyPlayer" role="group" aria-label="迷你播放器">
+  <button class="turntable" aria-label="播放"><span></span></button>
+  <button class="tiny-list" data-page="music" aria-label="打开歌单">☷</button>
+</div>
+<dialog id="rollReader" aria-labelledby="readerTitle">
+  <div class="reader-bar"><button id="exitReader" aria-label="关闭">×</button></div>
+  <div id="readerBody"></div>
+</dialog>
+<div class="site-stats" aria-label="网站统计"><span>山河足印</span><span>总访问 <b id="busuanzi_value_site_pv">读取中</b></span><span>访客 <b id="busuanzi_value_site_uv">读取中</b></span><span>本机访问 <b id="localVisits">—</b></span><span>本地日录 <b id="localRecords">—</b></span></div>
+<div id="panel" class="panel" hidden><button id="closePanel" aria-label="关闭栏目">× 返回山河</button><main id="main" tabindex="-1"></main></div>
+<script src="vistas.js"></script><script src="landscape.js?v=3"></script><script src="lakeside.js?v=2"></script><script src="app.js?v=34"></script><script src="games.js?v=21"></script><script src="weather.js?v=25"></script><script type="module" src="music.js?v=4"></script><script src="dates.js?v=21"></script><script src="stats.js?v=21"></script><script src="amap-loader.js"></script><script src="travel.js?v=28"></script><script src="study.js?v=21"></script><script type="module" src="handscroll.js"></script></body></html>

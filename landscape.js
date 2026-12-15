@@ -308,7 +308,7 @@ const animateLandscape = (() => {
     frame=requestAnimationFrame(tick);
   }
   function sync() {
-    const paused=document.hidden || document.body.matches(".panel-open,.motion-off");
+    const paused=document.hidden || document.body.matches(".panel-open,.motion-off,.past-cover");
     if(paused && frame) {
       cancelAnimationFrame(frame);
       frame=0;

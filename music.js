@@ -42,6 +42,11 @@ function renderPlayer() {
   const playing = !audio.paused && !audio.ended && !audio.error;
   const action = playing ? "暂停" : "播放";
   $("trackTitle").textContent = song.name + (audio.error ? " · 加载失败" : "");
+  const disc = $("tinyPlayer").querySelector(".turntable");
+  disc.classList.toggle("is-playing", playing);
+  disc.setAttribute("aria-label",action+" "+song.name);
+  disc.title = action+" · "+song.name;
+  $("songCard").querySelector("i").textContent = song===pick && playing ? "Ⅱ" : "▷";
   if (!$("musicHall")) return;
   $("musicHall").classList.toggle("playing", playing);
   $("musicBanner").style.backgroundImage = 'url("assets/' + song.scene + '.webp")';
@@ -110,7 +115,7 @@ audio.addEventListener("timeupdate", showTime);
 audio.addEventListener("loadedmetadata", showTime);
 function retryAuto(e) {
   if (!pending || !auto || e.defaultPrevented ||
-      e.target.closest?.("audio,footer,.music-hall,[data-page=music],.season-picker,.scene-tools")) return;
+      e.target.closest?.("audio,footer,#tinyPlayer,#songCard,.music-hall,[data-page=music],.season-picker,.scene-tools")) return;
   playSong();
 }
 document.addEventListener("pointerdown", retryAuto);
@@ -197,6 +202,25 @@ function renderList() {
     button.onclick = () => i === current ? toggleSong() : changeSong(i);
   }
 }
+
+// Daily suggestions use the same audio element and playback position as the playlist.
+let pick;
+export function recommend(day) {
+  pick=catalog[day%catalog.length];
+  $("pickedSong").textContent=pick.name+" · "+pick.style;
+  renderPlayer();
+}
+$("tinyPlayer").querySelector(".turntable").onclick=toggleSong;
+$("songCard").onclick=()=>{
+  if (!pick) return;
+  if (tracks[current]===pick) return toggleSong();
+  if (!tracks.includes(pick)) {
+    group=groups[0];
+    tracks=catalog;
+    if ($("musicHall")) renderList();
+  }
+  changeSong(tracks.indexOf(pick));
+};
 
 audio.volume = .35;
 selectSong(0);

@@ -8,6 +8,20 @@
 
 `assets/` 下的 `shanghai.webp`、`jiuhua.webp`、`seaside.webp` 和 `wolonggang.webp` 均为 AI 原创风景画面（1672 × 941），并非现场摄影。`vistas.js` 按画面坐标绘制动效，换图时请同步调整动画位置和 `app.js` 中的竖屏取景中心。动画尊重系统的减少动态效果偏好，也可以在首页手动开关。
 
+## 首页长卷
+
+滚动首页或点「向下探索」，依次进入「浮生长卷」和「山河拾光」。右侧导航可在三处之间跳转。页面使用浏览器原生滚动，手机可直接上下滑动。滚动时右下角唱片沿用首屏播放器，返回顶部后继续播放。首页的「关闭动效」和系统的「减少动态效果」都可以关闭长卷视差与入场动画。
+
+「浮生长卷」沿用人生十卷的封面和题记。选择年份后点「展卷」可直达该卷。人生年轮按当前年份与首卷起始年份之差展示。个人天数计算只在本页完成，关闭窗口即清除输入。地图与「山河足迹」共用公开城市数据。旅行回顾优先列出往年同日的旅行，没有时显示「往年此月」，排除常驻记录和未精确到日的行程。
+
+「山河拾光」中，四季画廊可将选中的画作设为首页风景，今日一曲来自站内 MP3 歌单。技术手记收录了 `backup/legacy` 分支中 2019 年的三篇旧文，正文和代码保存在 `assets/selection/articles.json`。
+
+「光影选」使用 [scikit-image v0.23.2 的公开摄影作品](https://github.com/scikit-image/scikit-image/tree/v0.23.2/skimage/data)，[来源和使用说明](https://github.com/scikit-image/scikit-image/blob/v0.23.2/skimage/data/_fetchers.py)随上游图库提供。图片保存在 `assets/selection/`，与私人相册独立。
+
+- `coffee.png` 由 Rachel Michetti 拍摄，Pikolo Espresso Bar 提供，CC0。
+- `rocket.jpg` 为 SpaceX 发布的[猎鹰九号发射 DSCOVR 照片](https://www.flickr.com/photos/spacexphotos/16511594820/)，公有领域。
+- `hubble_deep_field.jpg` 为哈勃极深场，公有领域。图像署名为 NASA、ESA、G. Illingworth、D. Magee、P. Oesch（加州大学圣克鲁兹分校）、R. Bouwens（莱顿大学）和 HUDF09 团队。
+
 ## 人生长卷
 
 [展开人生长卷](https://wygng.github.io/#lifescroll)，也可从「人生如梦」进入。上下滚动、左右方向键或点选卷次都能切换阶段。「自动行走」按时间顺序展卷。长卷沿用 `app.js` 中的十卷与原有封面，`life-scroll.js` 提供题记、取景和人物步态。两幅背景 `scroll-origin.webp`、`scroll-away.webp` 为 AI 创作，画面与题记是艺术化表达。公开页面不读取私库，私人档案、两心记和住宅链接均经家庭服务验证身份。

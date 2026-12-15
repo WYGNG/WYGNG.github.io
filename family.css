@@ -309,3 +309,21 @@ select{display:block;width:100%;background:#fffaf0;color:inherit;font:inherit;pa
  .dwelling-card label{display:flex;align-items:center;justify-content:space-between;gap:8px}
  .dwelling-card select{width:55%;margin:0}
 }
+
+/* A brief welcome, with petals confined to the couple's illustration. */
+@media(prefers-reduced-motion:no-preference){
+  #shelf:not([hidden]) .intro { animation:lamplight .58s ease-out }
+  #together:not([hidden])::before {
+    content:""; position:absolute; z-index:-1; top:-12px; right:41%; width:12px; height:8px;
+    background:#ffc7b3; border-radius:80% 8% 70% 15%;
+    box-shadow:-88px 36px #f2ac96,56px -55px #ffeed1,114px -110px #ffbeab,218px 45px #fff1d4,164px -74px #fdc3bd;
+    animation:falling-blossoms 2.7s ease-out both;
+  }
+}
+@keyframes lamplight { from {opacity:.35; text-shadow:0 0 36px #ffcc7a} }
+@keyframes falling-blossoms {
+  0% {opacity:0;transform:translate(-22px,-42px) rotate(-10deg)}
+  28% {opacity:1}
+  66% {transform:translate(28px,139px) rotate(18deg)}
+  100% {opacity:0;transform:translate(14px,275px) rotate(32deg)}
+}
