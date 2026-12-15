@@ -1,0 +1,63 @@
+.music-hall{color:#16483f}
+.music-banner{
+  position:relative;isolation:isolate;border:1px solid #bc985c;outline:1px solid #dcb67588;outline-offset:-6px;
+  padding:24px 30px;border-radius:8px;color:#ffedbf;text-shadow:0 2px 8px #092523;
+  background:linear-gradient(100deg,#0c302eef,#123f3980 42%,transparent 90%),url(assets/summer.webp) center 39%/cover
+}
+.music-banner h2{text-align:left;margin:0;font:normal clamp(25px,4vw,38px) KaiTi,serif;letter-spacing:.18em}
+.music-banner p{margin:8px 0 0;font-size:14px;letter-spacing:.18em}
+.music-banner>span{position:absolute;right:24px;top:18px;padding:4px;border:3px double #edc584;border-radius:4px;background:#963e30;transform:rotate(6deg)}
+.music-tools,.music-tools>div,.single,.single button,.stream-bar{display:flex;align-items:center}
+.music-tools{justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:18px}
+.music-tools>div{gap:4px;flex-wrap:wrap}
+.music-tools button{padding:8px 13px;border-color:transparent;border-radius:50px;background:none;color:inherit}
+.music-tools button:hover{background:#e4d4b7}
+.music-tools button[aria-pressed=true]{background:#1e5147;color:#fff2ce}
+#findSong{background:#fffcf3a6;border:1px solid #b69c71;border-radius:24px;color:inherit;font-size:16px;padding:8px 15px;width:220px}
+#singles p,#radio p{font-size:13px;line-height:1.6;color:#6d5b45}
+#singleList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:30px}
+.single{border-top:1px solid #af95625e;gap:8px}
+.single button{color:inherit;border:0;background:transparent;gap:14px;flex:1;text-align:left;padding:12px 8px;font-size:18px}
+.single button:hover,.single button[aria-pressed=true]{background:#ead9b6;color:#8d3622}
+.single button small{display:block;font-size:13px;margin-top:4px;color:#6e604a}
+.single .song-num{font:16px Georgia,serif;color:#89673c}
+.single .song-play{border:1px solid #a68a57;border-radius:50%;font:12px/28px sans-serif;width:30px;margin-left:auto;text-align:center;padding-left:2px}
+.single button[aria-pressed=true] .song-play{background:#983d2d;color:#ffedbf}
+.single a{font-size:13px;text-decoration:none;padding:14px 4px}
+.single a:hover{text-decoration:underline}
+#files{max-width:100%;margin:8px}
+#playlist .song{overflow-wrap:anywhere}
+.online-music footer{display:none}
+#streamDock{
+  position:fixed;bottom:64px;left:50%;transform:translateX(-50%);width:min(96%,640px);z-index:6;
+  padding:8px 12px 10px;background:linear-gradient(130deg,#0d3431,#1a4338);color:#ffedbe;
+  border:1px solid #deb970;border-radius:15px;box-shadow:0 6px 32px #031f1bb3
+}
+body.online-music .panel:has(.music-hall){padding-bottom:var(--stream-space);scroll-padding-bottom:var(--stream-space)}
+body.panel-open:has(.music-hall) #streamDock{z-index:21;bottom:8px}
+.stream-bar{gap:5px}
+.stream-bar button{padding:7px 10px;background:transparent;color:inherit;border-radius:20px;border:1px solid #ba9b6366;font-size:14px}
+.stream-bar button:is(:hover,:focus-visible){background:#ffffff19}
+.stream-bar .fold-player{border:0;flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.fold-player::before{content:"▾";margin-right:8px}
+.folded .fold-player::before{content:"▴"}
+.folded #embedSlot{height:0;overflow:hidden}
+#embedSlot iframe{display:block;margin:8px auto;width:100%;border:0;border-radius:10px;background:#fff}
+#embedSlot a{display:block;width:fit-content;margin:auto;color:#fbdfa9;font-size:14px}
+@media(max-width:760px){
+  .music-banner{padding:19px 22px}
+  .music-tools>div{gap:2px;justify-content:space-between;width:100%}
+  .music-tools button{padding:9px clamp(3px,1.4vw,12px);font-size:clamp(13px,3.7vw,16px)}
+  #findSong{width:100%}
+  #singleList{grid-template-columns:1fr}
+  .single button{padding:10px 4px}
+  .stream-bar{gap:3px}
+  .stream-bar button{padding:9px 7px;font-size:13px}
+  .stream-bar .fold-player{padding-inline:2px;font-size:14px}
+  #streamDock{padding:6px;bottom:8px}
+  #files{margin:12px 0}
+}
+@media(max-height:470px){
+  #streamDock{width:min(98%,560px);bottom:4px;padding:4px}
+  #embedSlot iframe{height:86px;margin:2px auto}
+}

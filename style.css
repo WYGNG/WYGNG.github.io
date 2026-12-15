@@ -153,3 +153,24 @@ body{isolation:isolate}.backdrop{z-index:-1}.bg-layer:first-child{background-ima
   header h1{font-size:68px}
   .hero nav{gap:4px}
 }
+
+/* Scene particles follow the same center crop as the seasonal background. */
+.bg-layer .living-water{position:absolute;inset:0;width:100%;height:100%;margin:0;pointer-events:none;background:transparent}
+.panel-open .backdrop *{animation-play-state:paused}
+.living-water ~ .bough{display:none}
+.enjoy-scene{overflow:hidden}
+.enjoy-scene>:not(.scene-tools,.backdrop){visibility:hidden}
+.enjoy-scene .scene-tools{z-index:10}
+#enjoyScene{background:#853e2dc9}
+@media(max-width:380px){
+  .scene-tools{padding-inline:4px;gap:3px}
+  .scene-tools button{padding-inline:5px}
+  #sceneLabel{letter-spacing:0}
+}
+.enjoy-scene:not(.wx-night) .veil{opacity:.46}
+.wake{animation:wake 3.4s ease-out infinite;opacity:0}
+@keyframes wake{
+  0%{opacity:0;transform:scale(.1)}
+  18%{opacity:.85}
+  100%{opacity:0;transform:translateX(-8px) scale(1.7)}
+}
