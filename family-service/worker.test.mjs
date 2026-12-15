@@ -42,6 +42,15 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   const auth=await call(url,flow);
   assert.equal(auth.headers.get("location"),"/family.html#home");
   const cookie=auth.headers.get("set-cookie").split(";")[0];
+  assert.deepEqual(await (await call("/api/session")).json(),{remaining:0});
+  const status=await (await call("/api/session",cookie)).json();
+  assert.deepEqual(Object.keys(status),["remaining"]);
+  assert.ok(status.remaining>0 && status.remaining<=1800000);
+  const now=Date.now();
+  const clock=t.mock.method(Date,"now",()=>now+1800001);
+  assert.equal((await call("/api/home",cookie)).status,401);
+  assert.deepEqual(await (await call("/api/session",cookie)).json(),{remaining:0});
+  clock.mock.restore();
   assert.ok(!cookie.includes("mock-access-token"));
   assert.equal((await call("/api/home")).status,401);
   assert.equal((await call("/api/home",cookie+"bad")).status,401);

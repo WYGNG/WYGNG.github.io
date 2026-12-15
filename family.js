@@ -78,7 +78,10 @@ function readImage(file) {
 }
 async function api(path, options = {}) {
   const response = await fetch("/api/"+path, {cache:"no-store", ...options});
-  if (response.status === 401) throw Error("请先用 GitHub 登录。");
+  if (response.status === 401) {
+    if (authenticated) lock();
+    throw Error("请先用 GitHub 登录。");
+  }
   if (response.status === 409) throw Error("另一台设备已更新本卷，请保留草稿并刷新。");
   if (!response.ok) throw Error("暂时无法访问私人档案，请检查登录权限和网络。");
   return response.json();
@@ -90,6 +93,7 @@ $("editor").onsubmit = async event => {
   if (!title) return show("请填写标题。");
   const file = $("image").files[0];
   if (file && (file.size > 2*1024*1024 || !/^image\/(png|jpeg|webp)$/.test(file.type))) return show("请选择 2 MB 以内的 PNG、JPEG 或 WebP 图片。");
+  const generation = request;
   saving = true;
   const controls = $("editor").querySelectorAll("input,select,textarea,button");
   controls.forEach(n => n.disabled = true);
@@ -100,12 +104,14 @@ $("editor").onsubmit = async event => {
       check.src = image;
       await check.decode();
     }
+    if (generation !== request) return;
     const item = {title, day:$("day").value, category:$("category").value, body:$("body").value, image};
     const book = data.get(volume);
     const items = [item,...book.items.filter(row => row!==editing)].sort((a,b)=>b.day.localeCompare(a.day));
     const body = JSON.stringify({items,sha:book.sha});
     if (new Blob([body]).size > 6*1024*1024) return show("本卷已超过 6 MB，请减小附图。");
     const sha = cloud ? (await api(volume,{method:"PUT",headers:{"Content-Type":"application/json"},body})).sha : null;
+    if (generation !== request) return;
     data.set(volume,{items,sha});
     temporary = !cloud;
     closeEditor();
@@ -142,6 +148,7 @@ async function route() {
   $("book").style.setProperty("--cover",'url("'+cover.src+'")');
   $("new").disabled = $("filter").disabled = true;
   try {
+    if (cloud && !authenticated) return show("请先用 GitHub 登录。");
     const book = cloud ? await api(volume) : data.get(volume) || {items:[],sha:null};
     if (token !== request) return;
     data.set(volume,book);
@@ -156,15 +163,64 @@ $("login").onclick = () => {
     $("notice").scrollIntoView({block:"nearest"});
   }
 };
+let authenticated = false, expiry, warning, checkId = 0;
+function lock() {
+  ++request;
+  ++checkId;
+  authenticated = false;
+  clearTimeout(expiry);
+  clearTimeout(warning);
+  data.clear();
+  closeEditor();
+  $("filter").value = "";
+  $("entries").replaceChildren();
+  $("new").disabled = $("filter").disabled = true;
+  $("login").hidden = false;
+  $("logout").hidden = true;
+  $("mode").textContent = "私人档案 · 仅授权账号可读写";
+  $("notice").textContent = "已锁定，请重新登录。";
+}
+async function checkSession() {
+  const id = ++checkId;
+  const start = performance.now();
+  try {
+    const result = await api("session");
+    if (id !== checkId) return;
+    const remaining = result.remaining - (performance.now() - start);
+    if (!(remaining > 0)) {
+      if (authenticated) lock();
+      return;
+    }
+    authenticated = true;
+    $("login").hidden = true;
+    $("logout").hidden = false;
+    $("mode").textContent = "已登录 · 登录满 30 分钟自动锁定，请及时保存";
+    clearTimeout(expiry);
+    clearTimeout(warning);
+    warning = setTimeout(() => {
+      $("notice").textContent = "登录即将到期，请立即保存。锁定后未保存的内容将清空。";
+      $("notice").scrollIntoView({block:"nearest"});
+    }, Math.max(0, remaining - 120000));
+    expiry = setTimeout(lock, remaining);
+  } catch {
+    if (id !== checkId) return;
+    if (authenticated) return;
+    $("notice").textContent = "无法确认登录状态，请检查网络后刷新。";
+  }
+}
 if (cloud) {
   $("mode").textContent = "私人档案 · 仅授权账号可读写";
   $("login").textContent = "GitHub 登录";
-  $("logout").hidden = false;
   $("logout").onclick = async () => {
     if (!discard()) return;
-    try { await api("logout",{method:"POST"}); dirty=false; location.replace("/family.html"); }
-    catch (e) { $("notice").textContent = e.message; }
+    lock();
+    try { await api("logout",{method:"POST"}); location.replace("/family.html"); }
+    catch { $("notice").textContent = "本页已锁定，退出未确认，请检查网络并重试。"; $("logout").hidden = false; }
   };
+  document.addEventListener("visibilitychange",()=>{
+    if (!document.hidden && authenticated) checkSession();
+  });
+  window.addEventListener("pagehide",lock);
 }
 $("new").onclick = () => edit(null);
 $("editor").oninput = () => { dirty=true; };
@@ -175,4 +231,5 @@ window.addEventListener("beforeunload",e=>{
   if (temporary || dirty || saving) { e.preventDefault(); e.returnValue=""; }
 });
 window.addEventListener("pageshow",e=>{if (e.persisted && cloud) location.reload();});
-route();
+if (cloud) checkSession().then(route);
+else route();

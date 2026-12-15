@@ -38,7 +38,7 @@ function redirect(location,...cookies) {
   return res;
 }
 async function github(token,url,options={}) {
-  return fetch(url,{redirect:"error",...options,headers:{
+  return fetch(url,{redirect:"manual",...options,headers:{
     Authorization:"Bearer "+token,"User-Agent":"yugang-family",
     Accept:"application/vnd.github+json","Content-Type":"application/json",...options.headers
   }});
@@ -62,6 +62,12 @@ async function handle(req,env) {
   }
   if(!["GET","POST","PUT"].includes(req.method)) return reply({},405);
   if(req.method!=="GET" && req.headers.get("Origin")!==origin) return reply({},403);
+  if (!env.CLIENT_ID || !env.CLIENT_SECRET || !env.SESSION_KEY || !env.DATA_KEY ||
+      env.SESSION_KEY===env.DATA_KEY) return reply({},503);
+  if(pathname==="/api/session" && req.method==="GET") {
+    const session=await readSession(req,env,"session");
+    return reply({remaining:session ? Math.max(0,session.expires-Date.now()) : 0});
+  }
   const callback = origin+"/auth/callback";
   if(pathname==="/auth/login" && req.method==="GET") {
     const state=url64(random(32)),verifier=url64(random(32));
@@ -77,7 +83,7 @@ async function handle(req,env) {
     const code=searchParams.get("code");
     if(!flow || flow.state!==searchParams.get("state") || !code) return reply({error:"登录请求无效，请返回页面重试。"},403);
     const exchange=await fetch("https://github.com/login/oauth/access_token",{
-      method:"POST",redirect:"error",headers:{Accept:"application/json","Content-Type":"application/json"},
+      method:"POST",redirect:"manual",headers:{Accept:"application/json","Content-Type":"application/json"},
       body:JSON.stringify({client_id:env.CLIENT_ID,client_secret:env.CLIENT_SECRET,code,code_verifier:flow.verifier,redirect_uri:callback})
     });
     if(!exchange.ok) return reply({},403);

@@ -4,11 +4,30 @@ GitHub Pages 上的三卷可直接试用，只在页面内存中保留草稿。�
 
 ## 首次部署
 
-1. 在 Cloudflare Workers 中为自己的账号启用 workers.dev，确定服务地址，例如 `https://yugang-family.<个人子域>.workers.dev`。不要使用带路径的地址。
-2. 在 GitHub 的 Settings → Developer settings → GitHub Apps 新建仅供自己安装的应用。主页填写服务地址，Callback URL 填写服务地址加 `/auth/callback`。关闭 Webhook。只申请 Contents 读写及默认的 Metadata 读取权限。安装时只选择 WYGNG-private。此服务限制本人 GitHub 数字账号 ID，私库协作者也不能用此服务登录。
-3. 在本目录执行 `node build.mjs` 和 `node --test worker.test.mjs`。部署工具使用 Wrangler 4，先在自己的终端运行 `npx wrangler@4 login`。配置服务变量 ORIGIN（完整服务地址，无末尾斜杠）及 CLIENT_ID（GitHub App 的 Client ID），可在 wrangler.toml 末尾新增 [vars] 表写入这两个非密钥值。
-4. 执行 `npx wrangler@4 deploy`。在 Worker 设置中以 Secret 形式分别写入 CLIENT_SECRET、SESSION_KEY 和 DATA_KEY。前者使用 GitHub App 客户端密钥，后两项各运行一次 `openssl rand -base64 32` 独立生成。不要写入前端、Git 仓库或聊天。将 DATA_KEY 离线备份，丢失将无法解密云端档案。仅启用该正式域名，不向不可信分支注入密钥。
-5. 在服务地址打开页面，验证登录、写入测试记录、刷新读取、退出以及无权限访问。确认后把公开网站 family.js 中的 service 设为该 HTTPS 地址，保留 cloud 为 false，更新 family.html 引用版本并发布。Worker 部署时 build.mjs 仅对生成副本开启 cloud 模式。更新站点后重新构建部署 Worker。
+在自己的电脑上安装 Node.js 24 和 Git。先[注册 Cloudflare](https://dash.cloudflare.com/sign-up)，在 Workers & Pages 开通免费的 workers.dev 子域名。无需购买域名。下文以 `example.workers.dev` 为例，实际操作时将 `example` 换成自己的前缀。
+
+在终端运行以下命令。已有本地仓库时可直接进入最新 master 下的 family-service 目录。
+
+```sh
+git clone https://github.com/WYGNG/WYGNG.github.io.git
+cd WYGNG.github.io/family-service
+npx --yes wrangler@4.173.1 login
+node setup.mjs example
+```
+
+1. 在同一台电脑上打开终端显示的临时链接，十分钟内用 WYGNG 账号确认创建私人 GitHub App。向导自动填写回调地址，仅申请 Contents 读写和默认的 Metadata 读取权限。
+2. 在返回页点「安装到指定私库」，选择 Only select repositories，仅勾选 WYGNG-private。可在 GitHub 应用设置里删除自动生成且未使用的应用私钥，本服务仅用客户端密钥。
+3. 将用户主目录中的 `.yugang-family/secrets.json` 放进加密离线备份。它包含客户端密钥和两个独立的随机密钥。不要发送到聊天、上传到仓库或放在网站目录。丢失 DATA_KEY 将无法解密已有档案。已有服务时请恢复原配置，切勿从另一台电脑重新生成密钥覆盖原服务。
+4. 核实 Wrangler 当前账号和子域名一致，首次部署前确认该账号没有其他同名 yugang-family Worker。运行以下命令，部署时会自动构建网站并将配置写为 Worker Secrets。
+
+```sh
+node --test setup.test.mjs worker.test.mjs
+node setup.mjs --deploy
+```
+
+在 `https://yugang-family.example.workers.dev` 验证登录、保存测试记录、刷新读取和退出。确认后将公开站 family.js 的 service 设为实际 HTTPS 地址，不加末尾斜杠，保留 cloud 为 false，更新 family.html 脚本引用版本并发布。只向正式服务提供密钥。后续更新在原电脑拉取最新代码后重复测试和部署命令即可。
+
+GitHub 登录限本人数字账号 ID，私库协作者也不能登录。登录满 30 分钟自动锁定，提前两分钟提醒保存。锁定会清除页面里的未保存内容。
 
 ## 数据边界
 
