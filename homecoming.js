@@ -1,4 +1,4 @@
-import {destinations,routeFor,journeyAt,chinaToday,trainLink,navigationLink} from "./home-routes.js";
+import {destinations,routeFor,journeyAt,chinaToday,trainLink,navigationLink} from "./home-routes.js?v=4";
 import {carriage} from "./carriage.js";
 import {drawScroll} from "./home-scroll.js";
 
@@ -19,6 +19,23 @@ const mapSite="https://wygng.github.io";
 function routePreview(root) {
   const sheet=root.querySelector(".return-map"),status=sheet.querySelector("[role=status]");
   const holder=sheet.querySelector(".return-map-box");
+  const actions=sheet.querySelector(".return-map-actions");
+  const native=navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  function action(text,href) {
+    const link=document.createElement("a");
+    link.href=href;
+    link.target="_blank";
+    link.rel="noopener noreferrer";
+    link.textContent=text+" ↗";
+    actions.append(link);
+  }
+  function searchLinks(leg) {
+    for (const [place,title] of [[leg.from,"搜索起点"],[leg.to,"搜索终点"]]) {
+      action(title,"https://uri.amap.com/search?"+new URLSearchParams({
+        keyword:place.name,city:place.city,src:"yugang",callnative:native?"1":"0"
+      }));
+    }
+  }
   let trigger,timeout,events;
   function close() {
     clearTimeout(timeout);
@@ -26,6 +43,8 @@ function routePreview(root) {
     trigger?.setAttribute("aria-expanded","false");
     trigger=null;
     holder.replaceChildren();
+    actions.replaceChildren();
+    status.textContent="";
     sheet.hidden=true;
   }
   sheet.querySelector("button").onclick=()=>{
@@ -33,7 +52,7 @@ function routePreview(root) {
     close();
     previous?.focus();
   };
-  return {close,open(leg,button,link) {
+  return {close,open(leg,button) {
     const same=button===trigger;
     close();
     if (same) return;
@@ -42,7 +61,7 @@ function routePreview(root) {
     sheet.hidden=false;
     status.textContent=leg.train?"正在展开高铁站序…":"正在向高德查询驾车路线…";
     const frame=document.createElement("iframe");
-    frame.title=leg.train?"参考站序":"高德驾车路线";
+    frame.title=leg.train?"参考站序":"高德驾车路线与分段指引";
     frame.referrerPolicy="no-referrer";
     frame.sandbox="allow-scripts allow-same-origin";
     frame.src=mapSite+"/route-preview.html";
@@ -50,16 +69,8 @@ function routePreview(root) {
     const fail=()=>{
       events.abort();
       holder.replaceChildren();
-      status.textContent=leg.train ? "地图暂不可用，请在 12306 查看车次与经停站。" : "地图暂不可用，请点击高德导航或";
-      if (leg.train) return;
-      const search=document.createElement("a");
-      search.href="https://uri.amap.com/search?"+new URLSearchParams({
-        keyword:leg.to.name,city:leg.to.city,src:"yugang",callnative:"1"
-      });
-      search.target="_blank";
-      search.rel="noopener noreferrer";
-      search.textContent="在高德搜索终点 ↗";
-      status.append(search);
+      status.textContent=leg.train ? "地图暂不可用，请在 12306 查看车次与经停站。" : "高德未能规划路线，请重试或分别核对起终点。";
+      if (!leg.train) searchLinks(leg);
     };
     timeout=setTimeout(fail,22000);
     window.addEventListener("message",e=>{
@@ -74,10 +85,15 @@ function routePreview(root) {
       clearTimeout(timeout);
       events.abort();
       status.textContent=e.data.caption;
-      const points=e.data.points;
-      if (!leg.train && Array.isArray(points) && points.length===2 &&
-          points.every(p=>Array.isArray(p) && p.length===2 && p.every(Number.isFinite)
-            && Math.abs(p[0])<=180 && Math.abs(p[1])<=90)) link.href=navigationLink(leg,points);
+      if (!leg.train) {
+        const url=navigationLink(leg,e.data.points,native);
+        if (url) action(native?"打开高德导航":"高德网页版",url);
+        else {
+          status.textContent+=" · 坐标不完整，请核对起终点。";
+          searchLinks(leg);
+        }
+      }
+      sheet.scrollIntoView({block:"nearest"});
     },{signal:events.signal});
     holder.append(frame);
     sheet.scrollIntoView({block:"nearest"});
@@ -126,7 +142,7 @@ export function mountHomecoming(root,places) {
       </div>
       <div class="return-legs"></div>
       <section id="returnMap" class="return-map" aria-label="高德路线" hidden>
-        <div><span role="status"></span><button>收起地图</button></div>
+        <div><span role="status"></span><div class="return-map-actions"></div><button>收起地图</button></div>
         <div class="return-map-box"></div>
       </section>
       <div class="return-note"><span></span><a href="#shelf">返回书架 →</a></div>
@@ -158,18 +174,19 @@ export function mountHomecoming(root,places) {
       row.innerHTML=`<span class="return-leg-type">${icon(leg.train?"rail":"drive")}${leg.name}</span>
         <div class="return-pair"><span></span><i aria-hidden="true">→</i><span></span></div>
         <div class="return-actions">
-          <button aria-expanded="false" aria-controls="returnMap" aria-label="${leg.name}，查看高德地图">${icon("map")}${leg.train?"看站序":"看地图"}</button>
-          <a class="${leg.train?"return-ticket":""}" target="_blank" rel="noopener noreferrer">${leg.train?"12306 查车次":"高德导航"}${icon("arrow")}</a>
+          <button aria-expanded="false" aria-controls="returnMap" class="${leg.train?"":"return-driving"}">
+            ${icon("map")}${leg.train?"看站序":"高德路线"}
+          </button>
+          ${leg.train?`<a class="return-ticket" target="_blank" rel="noopener noreferrer">12306 查车次${icon("arrow")}</a>`:""}
         </div>`;
-      {
-        const [from,to]=row.querySelectorAll(".return-pair span");
-        from.textContent=leg.from.name;
-        to.textContent=leg.to.name;
-        const link=row.querySelector("a"),button=row.querySelector("button");
-        link.setAttribute("aria-label",leg.from.name+"到"+leg.to.name+"，"+(leg.train?"铁路12306查车次":"高德导航"));
-        if (!leg.train) link.href=navigationLink(leg);
-        button.onclick=()=>{setPlaying(false);preview.open(leg,button,link);};
-      }
+      const [from,to]=row.querySelectorAll(".return-pair span");
+      from.textContent=leg.from.name;
+      to.textContent=leg.to.name;
+      const button=row.querySelector("button");
+      const pair=leg.from.name+"到"+leg.to.name+"，";
+      button.setAttribute("aria-label",pair+(leg.train?"看站序":"高德路线"));
+      if (leg.train) row.querySelector("a").setAttribute("aria-label",pair+"铁路12306查车次");
+      button.onclick=()=>{setPlaying(false);preview.open(leg,button);};
       box.append(row);
     });
     updateTicket();
@@ -239,7 +256,7 @@ export function mountHomecoming(root,places) {
     find(".return-subhead label").hidden=mode!=="rail";
     find(".return-note span").textContent=mode==="rail"?
       "动画仅示意行程，停靠站与车次以铁路 12306 为准。":"动画仅示意行程，实际路线与用时以高德为准。";
-    find(".return-note span").textContent+=" 点击地图或导航时仅使用地名，不传楼栋和房号。";
+    find(".return-note span").textContent+=" 高德路线只使用地名，不传楼栋和房号。";
     makeLegs();
     render(0);
     setPlaying(!motion.matches && !document.body.classList.contains("motion-off") && !document.hidden);
