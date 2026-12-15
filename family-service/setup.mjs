@@ -37,7 +37,7 @@ export async function register(origin, destination, exchange = fetch) {
       const manifest = {
         name:'Yugang-Family-' + state.slice(0,8), url:origin, public:false,
         redirect_url:'http://' + host + '/callback', callback_urls:[origin + '/auth/callback'],
-        hook_attributes:{active:false}, default_permissions:{contents:'write'}, default_events:[]
+        hook_attributes:{url:origin+'/webhook',active:false}, default_permissions:{contents:'write'}, default_events:[]
       };
       return send(200,'<p>请用 WYGNG 账号创建私人 GitHub App。安装时仅选择 WYGNG-private。</p>' +
         '<form method="post" action="https://github.com/settings/apps/new?state=' + state + '">' +

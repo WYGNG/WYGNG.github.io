@@ -16,6 +16,8 @@ test('browser-only installation binds once to the owner and keeps keys private',
   const state=cookie.split('=')[1];
   const manifest=JSON.parse((await form.text()).match(/value='([^']+)'/)[1]);
   assert.equal(manifest.public,false);
+  assert.equal(manifest.url,origin);
+  assert.deepEqual(manifest.hook_attributes,{url:origin+'/webhook',active:false});
   assert.deepEqual(manifest.callback_urls,[origin+'/auth/callback']);
   const callback='/setup/callback?code=mock&state='+state;
   let id=42;
