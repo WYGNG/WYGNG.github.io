@@ -79,17 +79,21 @@ body{isolation:isolate}.backdrop{z-index:-1}.bg-layer:first-child{background-ima
 .hero .scene{min-width:0;gap:12px}
 .bing-search{
   display:flex;align-items:center;gap:10px;width:min(100%,510px);
-  padding:5px 5px 5px 16px;border:1px solid #bd9552;border-radius:30px;
-  color:#285047;background:#fff7e4f5;
-  box-shadow:0 4px 18px #142a274d,inset 0 0 0 2px #f6dfad;
+  padding:5px 5px 5px 16px;border:1px solid #f1d59cb5;border-radius:30px;
+  color:#ffeac1;background:rgba(9,35,32,.58);
+  box-shadow:0 2px 9px #0b1e1a40;
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
 }
-.bing-search:focus-within{outline:2px solid #ffe5aa;outline-offset:3px}
+.bing-search:focus-within{
+  background:rgba(9,35,32,.84);outline:2px solid #ffe5aa;outline-offset:2px;
+}
 .bing-search input{
-  min-width:0;flex:1;padding:5px 0;border:0;outline:0;
-  background:transparent;color:#193931;font:16px/1.5 system-ui,sans-serif;
+  min-width:0;flex:1;padding:5px 0;border:0;outline:0;color-scheme:dark;
+  background:transparent;color:#fffaf0;font:16px/1.5 system-ui,sans-serif;
+  text-shadow:0 1px 3px #061714;
 }
-.bing-search input::placeholder{color:#52665f}
-.bing-search kbd{border:1px solid #b9af95;border-radius:5px;padding:1px 6px;color:#54665c}
+.bing-search input::placeholder{color:#fff4d9;opacity:1}
+.bing-search kbd{border:1px solid #f6dfad99;border-radius:5px;padding:1px 6px;color:#fff4d9}
 .bing-search:focus-within kbd{display:none}
 .bing-search button{
   min-height:38px;padding:5px 18px;border-radius:24px;
