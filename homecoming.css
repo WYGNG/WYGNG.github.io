@@ -191,3 +191,18 @@
   .return-flip{grid-column:2;grid-row:1/3;transform:rotate(90deg)}
   .return-now{max-width:9em}
 }
+#returnTrip .return-pins{margin:0 0 12px;width:100%;padding:0 12px;border:1px solid var(--faint);border-radius:5px;background:var(--wash);color:var(--ink)}
+#returnTrip .return-pins summary{font-size:15px;color:var(--teal);text-align:left;padding:10px 0}
+.return-pins p,.return-pins small,.return-saved{display:block;color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 10px}
+.pin-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin:10px 0}
+.pin-fields label{font-size:14px;line-height:1.6;min-width:0;overflow-wrap:anywhere}
+#returnTrip .pin-fields input{margin-top:5px;font:14px sans-serif;border:1px solid var(--rail);color:var(--ink);background:var(--shine)}
+.pin-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;margin:10px 0}
+#returnTrip .pin-controls button{padding:8px 14px;color:var(--on);background:var(--chosen)}
+.return-map-actions{flex-wrap:wrap}
+@media(max-width:380px){
+  #returnTrip .return-driving{padding:7px}
+  #returnTrip .return-actions .return-driving svg{display:none}
+  .return-actions{flex-wrap:wrap}
+  .pin-controls{font-size:13px;flex-wrap:wrap}
+}

@@ -1,0 +1,214 @@
+import {navigationLink} from "./home-routes.js?v=5";
+import {parsePoint,validPoint} from "./place-points.js";
+
+const mapSite="https://wygng.github.io";
+const native=navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const errors={
+  frame:"地图预览页未能加载。",
+  sdk:"高德地图脚本未能加载。",
+  plugin:"高德驾车组件未能加载。",
+  auth:"高德接口授权失败，请检查应用密钥、安全配置和域名白名单。",
+  quota:"高德接口已达调用限额。",
+  network:"高德服务暂时没有响应。",
+  route:"高德未返回可用的驾车路线。",
+  start:"高德未能确定起点。",
+  end:"高德未能确定终点。",
+  both:"高德未能确定两个地点。",
+  map:"地图预览未能显示。"
+};
+
+function external(parent,title,href) {
+  const link=document.createElement("a");
+  link.href=href;
+  link.target="_blank";
+  link.rel="noopener noreferrer";
+  link.textContent=title+" ↗";
+  parent.append(link);
+}
+
+// Saved coordinates let a normal link work even when the map SDK cannot load.
+export function directLink(parent,leg) {
+  const url=navigationLink(leg,[],native);
+  if (url) external(parent,native?"打开高德":"高德网页版",url);
+}
+
+function calibrate(box,leg,save) {
+  const ends=[leg.from,leg.to];
+  box.innerHTML=`<details class="return-pins">
+    <summary>校准起终点</summary>
+    <p>从高德坐标拾取器复制「经度,纬度」，或粘贴含坐标的高德地点链接。只需填写家庭地点，车站已定位。</p>
+    <div class="pin-fields"></div>
+    <div class="pin-controls">
+      <a href="https://lbs.amap.com/tools/picker" target="_blank" rel="noopener noreferrer">高德坐标拾取器 ↗</a>
+      <button type="button" disabled>加密保存</button>
+    </div>
+    <small role="status">确认地点后可保存到家庭小筑，往返路线共用。清空已存坐标并保存可取消定位。</small>
+  </details>`;
+  const fields=box.querySelector(".pin-fields");
+  const button=box.querySelector("button"),note=box.querySelector("small");
+  const actions=box.closest(".return-map").querySelector(".return-map-actions");
+  const inputs=ends.map((place,i)=>{
+    if (place.code) return null;
+    const label=document.createElement("label");
+    label.textContent=(i?"终点 · ":"起点 · ")+place.name;
+    const input=document.createElement("input");
+    input.type="text";
+    input.autocomplete="off";
+    input.spellcheck=false;
+    input.placeholder="经度,纬度 或高德地点链接";
+    input.value=place.point?.join(",") || "";
+    input.oninput=()=>{input.dataset.edited="1";refresh();};
+    label.append(input);
+    fields.append(label);
+    return input;
+  });
+  function read() {
+    return inputs.map((input,i)=>input?parsePoint(input.value,i?"to":"from"):ends[i].point);
+  }
+  function changes(points) {
+    const patch={};
+    inputs.forEach((input,i)=>{
+      if (input && (points[i]?.join(",") || "")!==(ends[i].point?.join(",") || ""))
+        patch[ends[i].id]=points[i];
+    });
+    return patch;
+  }
+  function refresh() {
+    const points=read();
+    const url=navigationLink(leg,points,native);
+    const bad=inputs.some((input,i)=>input?.value.trim() && !points[i]);
+    const duplicate=points.every(Boolean) && !url;
+    const changed=Object.keys(changes(points)).length>0;
+    button.disabled=bad || duplicate || !changed;
+    if (bad) note.textContent="请使用高德经纬度或含坐标的完整网址，短链接无法直接读取。";
+    else if (duplicate) note.textContent="起点和终点不能相同。";
+    else note.textContent=changed?"请核对地点。保存后，往返路线可直接打开高德。":"清空已存坐标并保存可取消定位。";
+    actions.replaceChildren();
+    if (url) external(actions,native?"打开高德导航":"高德网页版",url);
+    else ends.forEach((place,i)=>{
+      external(actions,i?"搜索终点":"搜索起点","https://uri.amap.com/search?"+new URLSearchParams({
+        keyword:place.name,city:place.city,src:"yugang",callnative:native?"1":"0"
+      }));
+    });
+    return !!url;
+  }
+  button.onclick=async()=>{
+    if (button.disabled) return;
+    const patch=changes(read());
+    button.disabled=true;
+    inputs.forEach(input=>{if (input) input.disabled=true;});
+    note.textContent="正在加密保存…";
+    try { await save(patch); }
+    catch (e) {
+      inputs.forEach(input=>{if (input) input.disabled=false;});
+      button.disabled=false;
+      note.textContent=e.message || "保存失败，请重试。";
+    }
+  };
+  refresh();
+  return (points,picked)=>{
+    if (inputs.some(input=>input?.disabled)) return !!navigationLink(leg,read(),native);
+    // Do not clobber a saved pin or a manual edit with a delayed map response.
+    inputs.forEach((input,i)=>{
+      if (!input || input.disabled || !validPoint(points?.[i])) return;
+      if (i===picked) input.dataset.edited="1";
+      else if (ends[i].point || input.dataset.edited) return;
+      input.value=points[i].join(",");
+    });
+    return refresh();
+  };
+}
+
+// Only the selected leg enters the isolated map frame. Clear it on navigation
+// or session expiry, including any unsaved coordinates.
+export function routePreview(root,save) {
+  const sheet=root.querySelector(".return-map"),status=sheet.querySelector("[role=status]");
+  const holder=sheet.querySelector(".return-map-box"),box=sheet.querySelector(".return-calibration");
+  const actions=sheet.querySelector(".return-map-actions");
+  let trigger,timeout,events;
+  function stop() {
+    clearTimeout(timeout);
+    events?.abort();
+  }
+  function close() {
+    stop();
+    trigger?.setAttribute("aria-expanded","false");
+    trigger=null;
+    holder.replaceChildren();
+    actions.replaceChildren();
+    box.replaceChildren();
+    status.textContent="";
+    sheet.hidden=true;
+  }
+  sheet.querySelector("button").onclick=()=>{
+    const previous=trigger;
+    close();
+    previous?.focus();
+  };
+  return {close,open(leg,button) {
+    const same=button===trigger;
+    close();
+    if (same) return;
+    trigger=button;
+    button.setAttribute("aria-expanded","true");
+    sheet.hidden=false;
+    const update=leg.train ? null : calibrate(box,leg,save);
+    status.textContent=leg.train?"正在展开高铁站序…":"正在查询高德驾车路线…";
+    const frame=document.createElement("iframe");
+    frame.title=leg.train?"参考站序":"高德驾车路线与分段指引";
+    frame.referrerPolicy="no-referrer";
+    frame.sandbox="allow-scripts allow-same-origin";
+    frame.src=mapSite+"/route-preview.html";
+    events=new AbortController();
+    const fail=code=>{
+      stop();
+      holder.replaceChildren();
+      const message=Object.hasOwn(errors,code)?errors[code]:errors.map;
+      if (leg.train) status.textContent=message+" 请在 12306 查看车次与经停站。";
+      else {
+        const ready=update();
+        status.textContent=message+(ready?" 可直接打开高德规划路线。":" 可校准地点后直接打开高德。");
+        if (!ready) box.querySelector("details").open=true;
+      }
+    };
+    timeout=setTimeout(()=>fail("frame"),12000);
+    window.addEventListener("message",e=>{
+      if (e.origin!==mapSite || e.source!==frame.contentWindow || !e.data) return;
+      if (e.data.type==="ready") {
+        clearTimeout(timeout);
+        // Allow the frame's own SDK, lookup and route timers to offer the map picker first.
+        timeout=setTimeout(()=>fail("network"),42000);
+        const ends=[leg.from,leg.to];
+        const plan=leg.train ? {rail:ends.map(p=>p.code)} : {
+          road:ends.map(({name,city})=>({keyword:name,city})),
+          pins:ends.map(p=>p.point ?? null),fixed:ends.map(p=>!!p.code)
+        };
+        frame.contentWindow.postMessage(plan,mapSite);
+      }
+      if (e.data.type==="points") update?.(e.data.points);
+      if (e.data.type==="picker" && update) {
+        clearTimeout(timeout);
+        const reason=Object.hasOwn(errors,e.data.code)?errors[e.data.code]:errors.route;
+        status.textContent=reason+" 可在下方地图选点。";
+        box.querySelector("details").open=true;
+        sheet.scrollIntoView({block:"nearest"});
+      }
+      if (e.data.type==="picked" && update && [0,1].includes(e.data.index) && validPoint(e.data.point)) {
+        const ready=update({[e.data.index]:e.data.point},e.data.index);
+        if (ready) {
+          status.textContent="起终点已选好，可打开高德或加密保存。";
+          box.querySelector("details").open=true;
+          sheet.scrollIntoView({block:"start"});
+        }
+      }
+      if (e.data.type==="error") return fail(e.data.code);
+      if (e.data.type!=="result" || typeof e.data.caption!=="string") return;
+      stop();
+      status.textContent=e.data.caption;
+      if (update && !update(e.data.points)) status.textContent+=" · 可校准地点后打开高德。";
+      sheet.scrollIntoView({block:"nearest"});
+    },{signal:events.signal});
+    holder.append(frame);
+    sheet.scrollIntoView({block:"nearest"});
+  }};
+}

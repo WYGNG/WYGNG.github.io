@@ -16,7 +16,7 @@ for (const [key,place,station,code] of [
     assert.equal(route.legs.length,1);
     const [drive]=route.legs;
     assert.equal(drive.from.name,places.start.name);
-    assert.deepEqual(drive.to,places[key]);
+    assert.deepEqual(drive.to,{...places[key],id:key});
     assert.equal(route.stops.at(-1).name,place);
     assert.ok(!JSON.stringify(route).includes(places.start.unit));
     assert.equal(navigationLink(drive),null);
@@ -43,7 +43,7 @@ for (const [key,place,station,code] of [
       const outbound=routeFor(key,mode,places);
       const inbound=routeFor(key,mode,places,true);
       assert.deepEqual(inbound.stops.map(s=>s.name),outbound.stops.map(s=>s.name).reverse());
-      assert.deepEqual(inbound.legs[0].from,places[key]);
+      assert.deepEqual(inbound.legs[0].from,{...places[key],id:key});
       assert.equal(inbound.legs.at(-1).to.name,places.start.name);
       assert.ok(!JSON.stringify(inbound).includes(places.start.unit));
       assert.ok(journeyAt(inbound,1).arrived);
@@ -63,7 +63,7 @@ for (const [key,place,station,code] of [
     assert.equal(first.to,train.from);
     assert.equal(train.to,last.from);
     assert.equal(last.from.name,station+"站");
-    assert.deepEqual(last.to,places[key]);
+    assert.deepEqual(last.to,{...places[key],id:key});
     assert.equal(navigationLink(first),null);
     assert.equal(navigationLink(last),null);
     assert.equal(navigationLink(train,[[121,31],[118,30]]),null);
