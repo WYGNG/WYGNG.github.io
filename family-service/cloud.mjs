@@ -17,13 +17,13 @@ function setup() {
   const manifest = {
     name:'Yugang-Family-'+state.slice(0,8), url:ORIGIN, public:false,
     redirect_url:ORIGIN+'/setup/callback', callback_urls:[ORIGIN+'/auth/callback'],
-    setup_url:ORIGIN+'/family.html', hook_attributes:{active:false},
+    setup_url:ORIGIN+'/family.html', hook_attributes:{url:ORIGIN+'/webhook',active:false},
     default_permissions:{contents:'write'}, default_events:[]
   };
   return page('<p>仅限 WYGNG 首次配置。确认创建私人 GitHub App 后，安装时只勾选 WYGNG-private。</p>'+
     '<form method="post" action="https://github.com/settings/apps/new?state='+state+'">'+
     '<input type="hidden" name="manifest" value=\''+JSON.stringify(manifest)+'\'>'+
-    '<button>前往 GitHub 确认创建</button></form>',200,
+    '<button>在 GitHub 创建私人应用</button></form>',200,
     '__Host-register='+state+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=600');
 }
 function install(slug) {

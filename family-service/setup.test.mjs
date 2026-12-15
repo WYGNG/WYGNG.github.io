@@ -23,6 +23,8 @@ test('local registration validates state and stores only the required secrets',a
   const page=await (await fetch(url)).text();
   const app=JSON.parse(page.match(/value='([^']+)'/)[1]);
   assert.equal(app.public,false);
+  assert.equal(app.url,origin);
+  assert.deepEqual(app.hook_attributes,{url:origin+'/webhook',active:false});
   assert.deepEqual(app.default_permissions,{contents:'write'});
   assert.deepEqual(app.callback_urls,[origin+'/auth/callback']);
   const callback=app.redirect_url+'?code=mock&state=';
