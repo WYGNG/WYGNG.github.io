@@ -4,7 +4,15 @@ GitHub Pages 上的三卷可直接试用，只在页面内存中保留草稿。�
 端点已按 yugang.workers.dev 预填。使用 Node.js 24，在解压后的 family-service 目录中，Windows 双击 start.cmd，macOS 或 Linux 在终端执行 `node start.mjs`。按提示完成授权、安装和备份。若已有加密数据，务必先恢复原配置。仅检查本机构建可执行 `node start.mjs --check`。下方手动流程供其他子域名使用。
 
 
-## 首次部署
+## 浏览器部署（推荐）
+
+1. 在 Cloudflare Workers & Pages 创建 Worker，选择导入现有 GitHub 仓库。仅向 Cloudflare 授权 WYGNG.github.io，选择 master，项目名 yugang-family，根目录使用仓库根目录。保持默认部署命令 `npx wrangler deploy`，无需额外构建命令。关闭非生产分支构建。根目录 wrangler.toml 会构建页面并绑定 SQLite Durable Object。
+2. 部署后打开 https://yugang-family.yugang.workers.dev/ ，用 WYGNG 账号确认创建 GitHub App。在返回页安装时仅授权 WYGNG-private。若安装中断，访问 /setup 继续。GitHub App 与 Cloudflare 构建集成的授权范围不同。
+3. 登录、保存测试条目、刷新读取并退出。验证后再接入公开站入口。仅向可信维护者开放 master 写入权限，发布到此 Worker 的代码能够访问配置。
+
+浏览器版在首次注册时验证 GitHub 返回的应用所有者数字 ID。只在 Cloudflare Durable Object 持久保存应用凭据和两把独立生成的随机密钥。没有本地密钥副本，删除对象或丢失密钥会导致旧档案无法解密。请勿删除或重建该绑定，勿与本机部署方式混用。未建立独立备份前建议只存测试数据。
+
+## 本机部署（另选其一）
 
 在自己的电脑上安装 Node.js 24 和 Git。先[注册 Cloudflare](https://dash.cloudflare.com/sign-up)，在 Workers & Pages 开通免费的 workers.dev 子域名。无需购买域名。下文以 `example.workers.dev` 为例，实际操作时将 `example` 换成自己的前缀。
 
