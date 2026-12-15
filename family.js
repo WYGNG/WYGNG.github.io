@@ -18,9 +18,13 @@ function element(tag, text, parent) {
   parent.append(node);
   return node;
 }
-const privateViews = ["couple","reminders","homecoming"];
-let calendar, midnight, disposeStage, disposeReminders, disposeRooms, disposeJourney;
+const privateViews = ["couple","reminders","homecoming","albums"];
+let calendar, midnight, disposeStage, disposeReminders, disposeRooms, disposeJourney, disposeAlbums;
 function clearMoments() {
+  disposeAlbums?.();
+  disposeAlbums=undefined;
+  $("albums").replaceChildren();
+  $("albums").hidden=true;
   disposeJourney?.();
   disposeJourney=undefined;
   $("homecoming").hidden=true;
@@ -179,6 +183,11 @@ async function api(path, options = {}) {
     if (authenticated) lock();
     throw Error("请先用 GitHub 登录。");
   }
+  if (response.status === 403 && path.startsWith("albums")) {
+    lock();
+    throw Error("访问权限已失效。");
+  }
+  if (response.status === 413 && path.startsWith("albums")) throw Error("内容过大，请减少照片或文字后重试。");
   if (response.status === 428 && path === "home" && !options.method) {
     await api("home",{method:"POST"});
     throw Error("已准备好接收加密档案。迁移完成后请刷新本页。");
@@ -265,13 +274,49 @@ async function route() {
   $("filter").value = "";
   if (cloud) data.clear();
   const locked = privateViews.includes(name) && !authenticated;
-  const standalone = name==="reminders" || name==="homecoming";
+  const standalone = name==="reminders" || name==="homecoming" || name==="albums";
   volume = (Object.hasOwn(books,name) || standalone) && !locked ? name : null;
   $("shelf").hidden = !!volume;
   $("book").hidden = !volume || standalone;
   $("notice").textContent = locked ? "请先用 GitHub 登录。" : "";
   scrollTo(0,0);
   if (!volume) return;
+  if (volume==="albums") {
+    const host=$("albums");
+    host.hidden=false;
+    const back=element("a","‹　返回书架",host);
+    back.href="#shelf";
+    const status=element("p","正在展开相簿…",host);
+    status.setAttribute("role","status");
+    const active=()=>token===request && authenticated;
+    try {
+      const [view,book]=await Promise.all([import("./family-albums.js"),api("albums")]);
+      if (!active()) return;
+      host.replaceChildren();
+      disposeAlbums=view.mountAlbums(host,book,{
+        active, discard,
+        change(value) { if (active()) dirty=value; },
+        photos(id,signal) { return api("albums/"+id+"/photos",{signal}); },
+        async save(id,patch) {
+          if (!active() || saving) throw Error("请先登录并等待上次保存结束。");
+          saving=true;
+          try {
+            const result=await api(id?"albums/"+id+"/photos":"albums",{
+              method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(patch)
+            });
+            if (!active()) throw Error("已锁定。");
+            return result;
+          } finally { saving=false; }
+        }
+      });
+    } catch {
+      if (active()) {
+        host.replaceChildren(back,status);
+        status.textContent="暂时无法载入流年相簿，请检查网络后刷新。";
+      }
+    }
+    return;
+  }
   if (standalone) {
     const journey = volume==="homecoming";
     const host = $(volume);
@@ -346,7 +391,7 @@ function lock() {
   clearTimeout(warning);
   data.clear();
   clearMoments();
-  $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = true;
+  $("albumsLink").hidden = $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = true;
   if (privateViews.includes(volume)) {
     $("shelf").hidden = false;
     $("book").hidden = true;
@@ -373,7 +418,7 @@ async function checkSession() {
       return;
     }
     authenticated = true;
-    $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = false;
+    $("albumsLink").hidden = $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = false;
     $("login").hidden = true;
     $("logout").hidden = false;
     $("mode").textContent = "已登录 · 登录满 30 分钟自动锁定，请及时保存";
@@ -386,6 +431,7 @@ async function checkSession() {
     expiry = setTimeout(lock, remaining);
   } catch {
     if (id !== checkId) return;
+    if (authenticated && volume==="albums") lock();
     if (authenticated) return;
     $("notice").textContent = "无法确认登录状态，请检查网络后刷新。";
   }

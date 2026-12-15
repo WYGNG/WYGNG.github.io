@@ -128,7 +128,15 @@ const lifeStages=[[1996,1999,"幼年时光"],[1999,2001,"小太阳幼儿园"],[2
 entry.href="#lifescroll";
 entry.textContent="展开人生长卷 →";
 entry.className="open-ink";
-main.querySelector("h2").append(entry);
+const albumLink=document.createElement("a");
+albumLink.className="private-albums";
+albumLink.href="https://yugang-family.yugang.workers.dev/auth/login?book=albums";
+albumLink.rel="noreferrer";
+albumLink.textContent="流年相簿 · GitHub 登录";
+const actions=document.createElement("span");
+actions.className="life-actions";
+actions.append(entry,albumLink);
+main.querySelector("h2").append(actions);
 main.querySelector("h2").after(el);el.querySelectorAll("[data-stage]").forEach(b=>b.onclick=()=>{const i=+b.dataset.stage;year=lifeStages[i][0];month=i===0?10:i<8?9:1;day=i===0?12:1;life();$("stageNote").textContent=lifeStages[i][2]+" · "+lifeStages[i][0]+"—"+lifeStages[i][1]+(i>=8?"（具体月份待补充）":"");main.querySelectorAll("[data-stage]")[i].classList.add("selected")})}
 
 const bingQuery = $("bingQuery");

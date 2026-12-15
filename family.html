@@ -7,7 +7,8 @@
   <title>家庭小筑 · 山河入夢</title>
   <link rel="stylesheet" href="family.css?v=18">
   <link rel="stylesheet" href="homecoming.css?v=7">
-  <script defer src="family.js?v=21"></script>
+  <link rel="stylesheet" href="family-albums.css">
+  <script defer src="family.js?v=22"></script>
 </head>
 <body>
 <main>
@@ -47,6 +48,12 @@
       <span>夫妻 · 纪念日 · 生辰</span>
     </a>
   </nav>
+  <a href="#albums" id="albumsLink" class="reminder-link" hidden>
+    <span class="date-seal" aria-hidden="true">留影</span>
+    <strong>流年相簿</strong>
+    <span>按年翻阅 · 照片与回忆</span>
+    <span aria-hidden="true">→</span>
+  </a>
   <a href="#reminders" id="remindersLink" class="reminder-link" hidden>
     <span class="date-seal" aria-hidden="true">岁时</span>
     <strong>家庭提醒</strong>
@@ -60,6 +67,7 @@
     <span aria-hidden="true">→</span>
   </a>
   </section>
+  <section id="albums" aria-label="流年相簿" hidden></section>
   <section id="homecoming" aria-label="回家" hidden></section>
   <section id="reminders" aria-label="家庭提醒" hidden></section>
   <section id="book" hidden>

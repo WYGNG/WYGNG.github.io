@@ -49,13 +49,14 @@ function lifeScrollPage() {
 
 // Both links work when opened directly, including after returning from navigation.
 function openTravelLink() {
-  if (location.hash === "#travel") page("travel");
+  if (location.hash === "#life") page("life");
+  else if (location.hash === "#travel") page("travel");
   else if (location.hash === "#homecoming") location.replace("https://yugang-family.yugang.workers.dev/family.html#homecoming");
   else if (/^#lifescroll(?:\/([1-9]|10))?$/.test(location.hash)) page("lifescroll");
   else if ($("lifeInk") && !$("panel").hidden) $("closePanel").click();
 }
 window.addEventListener("hashchange", openTravelLink);
 $("closePanel").addEventListener("click", () => {
-  if (location.hash === "#travel" || location.hash.startsWith("#lifescroll")) history.replaceState(null, "", location.pathname + location.search);
+  if (location.hash === "#life" || location.hash === "#travel" || location.hash.startsWith("#lifescroll")) history.replaceState(null, "", location.pathname + location.search);
 });
 openTravelLink();

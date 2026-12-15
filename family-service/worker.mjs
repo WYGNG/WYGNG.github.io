@@ -1,3 +1,4 @@
+import {albumId,editAlbum,photoBytes,photoLimit,validAlbumIndex} from "../album-data.js";
 import {drivingRoute} from "./amap-route.mjs";
 import {validPoint,isShare} from "../place-points.js";
 import {attachShares,resolveShare} from "./amap-share.mjs";
@@ -5,7 +6,7 @@ import {attachShares,resolveShare} from "./amap-share.mjs";
 // A GitHub App installed only on the private repository issues user access tokens.
 const repo = "https://api.github.com/repos/WYGNG/WYGNG-private";
 const owner = 36793022;
-const books = ["home","records","journal","couple","reminders","homecoming"];
+const books = ["home","records","journal","couple","reminders","homecoming","albums"];
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const random = n => crypto.getRandomValues(new Uint8Array(n));
@@ -102,7 +103,7 @@ function archivePath(book) {
 async function loadBook(token,secret,book) {
   const path=archivePath(book);
   const file=await github(token,path+"?ref=main");
-  if(file.status===404) return ["couple","reminders","rooms","homecoming"].includes(book) ? reply({},404) : {items:[],sha:null};
+  if(file.status===404) return ["couple","reminders","rooms","homecoming","albums"].includes(book) ? reply({},404) : {items:[],sha:null};
   if(!file.ok) return reply({},502);
   const {sha,size,content}=await file.json();
   if(size>9*1024*1024 || !/^[a-f0-9]{40}$/.test(sha)) return reply({},422);
@@ -115,7 +116,7 @@ async function loadBook(token,secret,book) {
     encrypted=await blob.text();
   }
   if(book==="home" && encrypted.startsWith("pending1.")) return reply({pending:true},428);
-  const items = ["home","couple","reminders","rooms","homecoming"].includes(book) && encrypted.startsWith("transfer1.")
+  const items = ["home","couple","reminders","rooms","homecoming","albums"].includes(book) && encrypted.startsWith("transfer1.")
     ? await readImport(secret,encrypted,book)
     : await crypt(secret,book,encrypted,true);
   if(book==="couple" && !hasMoments(items)) return reply({},422);
@@ -187,6 +188,68 @@ async function changePoints(token,secret,input) {
   return current.items;
 }
 
+// Photo bundles use a separate authenticated context per album. Reading the
+// timeline never downloads image contents or exposes GitHub download URLs.
+async function illustratedAlbums(token) {
+  const response=await github(token,repo+"/contents/albums/photos?ref=main");
+  if (response.status===404) return [];
+  if (!response.ok) return null;
+  const files=await response.json();
+  // The GitHub Contents endpoint truncates large directories.
+  if (!Array.isArray(files) || files.length>=1000) return null;
+  return files.filter(f=>f.type==="dir" && albumId.test(f.name)).map(f=>f.name);
+}
+function validPhotos(items) {
+  return Array.isArray(items) && items.length<=photoLimit &&
+    items.every(image=>typeof image==="string" && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(image));
+}
+async function albumsRequest(req,token,secret,id) {
+  const book=id?"albums/photos/"+id:"albums";
+  if (req.method==="GET") {
+    const result=await loadBook(token,secret,book);
+    if (result instanceof Response) return result;
+    if (id) return validPhotos(result.items) ? reply(result) : reply({},422);
+    if (!validAlbumIndex(result.items)) return reply({},422);
+    const {entries,stories}=result.items;
+    const illustrated=await illustratedAlbums(token).catch(()=>null);
+    return reply({sha:result.sha,items:{entries,stories},illustrated});
+  }
+  if (req.method!=="PUT") return reply({},405);
+  if (req.headers.get("Content-Type")?.split(";")[0]!=="application/json") return reply({},415);
+  const limit=id?photoBytes:65536;
+  if (Number(req.headers.get("Content-Length"))>limit) return reply({},413);
+  const bytes=await req.arrayBuffer();
+  if (bytes.byteLength>limit) return reply({},413);
+  let input;
+  try { input=JSON.parse(decoder.decode(bytes)); } catch { return reply({},400); }
+  const sha=input?.sha;
+  if (!(id && sha===null) && !(typeof sha==="string" && /^[a-f0-9]{40}$/.test(sha))) return reply({},400);
+  const index=await loadBook(token,secret,"albums");
+  if (index instanceof Response) return index;
+  if (!validAlbumIndex(index.items)) return reply({},422);
+  let items,updatedId=id;
+  if (id) {
+    if (!index.items.entries.some(row=>row.id===id)) return reply({},404);
+    if (!validPhotos(input.items) || (!input.items.length && sha===null)) return reply({},400);
+    items=input.items;
+  } else {
+    if (index.sha!==sha) return reply({},409);
+    updatedId=editAlbum(index.items,input.id,input.changes);
+    if (!updatedId) return reply({},400);
+    items=index.items;
+    if (encoder.encode(JSON.stringify(items)).length>photoBytes) return reply({},413);
+  }
+  // GitHub checks the previous blob SHA atomically, including when removing
+  // the last photo. Photo changes never rewrite the text index.
+  const empty=id && !items.length;
+  const content=empty ? undefined : base64(encoder.encode(await crypt(secret,book,items)));
+  const saved=await github(token,archivePath(book),{method:empty?"DELETE":"PUT",body:JSON.stringify({
+    branch:"main",message:"更新加密卷册",sha:sha||undefined,content
+  })});
+  if (!saved.ok) return reply({},[409,422].includes(saved.status)?409:502);
+  return reply({id:updatedId,sha:empty?null:(await saved.json()).content.sha});
+}
+
 async function handle(req,env) {
   const {pathname,origin,searchParams}=new URL(req.url);
   if(origin!==env.ORIGIN) return reply({},403);
@@ -239,13 +302,15 @@ async function handle(req,env) {
   if (drive && req.method!=="POST") return reply({},405);
   const editPoints=pathname==="/api/homecoming/points";
   if (editPoints && req.method!=="PUT") return reply({},405);
-  const book=(editPoints || drive)?"homecoming":pathname.slice(5);
+  const photos=pathname.match(/^\/api\/albums\/(L[0-9]{4})\/photos$/);
+  const book=photos?"albums":(editPoints || drive)?"homecoming":pathname.slice(5);
   if (!books.includes(book) && book!=="rooms") return reply({},404);
   const session=await readSession(req,env,"session");
   if(!session) return reply({},401);
   const token=session.token;
   const info=await github(token,repo);
   if(!info.ok || (await info.json()).private!==true) return reply({},403);
+  if (book==="albums") return albumsRequest(req,token,env.DATA_KEY,photos?.[1]);
   if (drive) {
     if (!env.AMAP_WEB_SERVICE_KEY) return reply({},404);
     if (req.headers.get("Content-Type")?.split(";")[0]!=="application/json") return reply({},415);
