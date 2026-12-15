@@ -28,3 +28,6 @@ img.large{width:auto;min-width:100%;cursor:zoom-out}
 .private-home:hover,.private-home:focus-visible{background:#296353}
 #gate summary{cursor:pointer;padding:12px 0;border-top:1px solid #b5935480}
 #gate summary:hover{color:#933e30}
+
+.direct-access{display:block;padding:10px 0;text-align:center;text-decoration:underline;text-underline-offset:4px}
+.direct-access:hover,.direct-access:focus-visible{color:#933e30}
