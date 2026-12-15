@@ -43,7 +43,7 @@ export function routeFor(key,mode,places,reverse=false) {
     {name:"去车站",from,to:depart,start:0},
     {name:"乘高铁",from:depart,to:arrive,start:1,train:true},
     {name:"到站接驳",from:arrive,to,start:stops.length-2}
-  ] : [{name:"全程自驾",from,to,start:0}];
+  ] : [{name:"全程自驾",from,to,start:0,via:labels.slice(1,-1)}];
   return {key,mode,target,stops,legs,reverse};
 }
 

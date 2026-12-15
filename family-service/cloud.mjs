@@ -36,14 +36,17 @@ function install(slug) {
 // Only this single Durable Object can access the persistent configuration.
 // Its HTTP interface never returns the stored keys or GitHub credentials.
 export class FamilyVault {
-  constructor(ctx) { this.storage=ctx.storage; }
+  constructor(ctx,env={}) {
+    this.storage=ctx.storage;
+    this.amapKey=env.AMAP_WEB_SERVICE_KEY;
+  }
   async fetch(request) {
     const {pathname,searchParams,origin}=new URL(request.url);
     if (origin!==ORIGIN) return page('地址错误',403);
     const config=await this.storage.get('config');
     if (config) {
       if (pathname==='/setup' || pathname==='/setup/callback') return install(config.slug);
-      return worker.fetch(request,{...config,ORIGIN});
+      return worker.fetch(request,{...config,ORIGIN,AMAP_WEB_SERVICE_KEY:this.amapKey});
     }
     if (request.method!=='GET') return page('服务尚未启用',503);
     if (pathname==='/' || pathname==='/setup' || pathname==='/auth/login') return setup();

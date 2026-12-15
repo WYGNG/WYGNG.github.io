@@ -11,6 +11,11 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   let shareCalls=0;
   let owner=0, privateRepo=true, file, tokenCalls=0, challenge;
   t.mock.method(globalThis,"fetch",async(url,options)=>{
+    if (url.startsWith("https://restapi.amap.com/")) {
+      assert.equal(new URL(url).searchParams.get("key"),env.AMAP_WEB_SERVICE_KEY);
+      assert.equal(options.headers,undefined);
+      return Response.json({status:"0",info:"INVALID_USER_DOMAIN"});
+    }
     if(url.endsWith("/access_token")){
       tokenCalls++;
       const {code_verifier}=JSON.parse(options.body);
@@ -158,6 +163,24 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   assert.equal(trip.headers.get("Cache-Control"),"no-store");
   assert.deepEqual(await trip.json(),{sha,items:locations});
   for(const method of ["PUT","POST"]) assert.equal((await call("/api/homecoming",cookie,method,"{}")).status,405);
+  const drive="/api/homecoming/drive";
+  const pair=JSON.stringify({points:[[121,31],[118,32]]});
+  assert.equal((await call(drive,"","POST",pair)).status,401);
+  assert.equal((await call(drive,cookie)).status,405);
+  assert.equal((await call(drive,cookie,"POST",pair)).status,404);
+  env.AMAP_WEB_SERVICE_KEY="private-key-mock";
+  assert.equal((await call(drive,cookie,"POST",pair,"https://other.test")).status,403);
+  privateRepo=false;
+  assert.equal((await call(drive,cookie,"POST",pair)).status,403);
+  privateRepo=true;
+  assert.equal((await call(drive,cookie,"POST","{}")).status,400);
+  assert.equal((await call(drive,cookie,"POST"," ".repeat(513))).status,413);
+  const available=await (await call("/api/homecoming",cookie)).json();
+  assert.deepEqual(available,{sha,items:locations,serverDriving:true});
+  const denied=await call(drive,cookie,"POST",pair);
+  assert.equal(denied.headers.get("Cache-Control"),"no-store");
+  assert.deepEqual(await denied.json(),{issue:"auth-domain"});
+  delete env.AMAP_WEB_SERVICE_KEY;
   const ref="https://surl.amap.com/demoStart";
   shares=pack("homecoming",{start:ref});
   assert.deepEqual((await (await call("/api/homecoming",cookie)).json()).items,locations);

@@ -1,5 +1,5 @@
-import {destinations,routeFor,journeyAt,chinaToday,trainLink} from "./home-routes.js?v=6";
-import {routePreview,directLink} from "./family-directions.js?v=2";
+import {destinations,routeFor,journeyAt,chinaToday,trainLink} from "./home-routes.js?v=7";
+import {routePreview,directLink} from "./family-directions.js?v=3";
 import {isShare} from "./place-points.js?v=2";
 import {carriage} from "./carriage.js";
 import {drawScroll} from "./home-scroll.js";
@@ -15,7 +15,7 @@ const icons={
 };
 const icon=name=>`<svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${icons[name]}</svg>`;
 
-export function mountHomecoming(root,places,savePoints) {
+export function mountHomecoming(root,places,savePoints,queryDrive) {
   const find=selector=>root.querySelector(selector);
   root.innerHTML=`
     <div class="return-heading">
@@ -61,6 +61,10 @@ export function mountHomecoming(root,places,savePoints) {
         <div><span role="status"></span><div class="return-map-actions"></div><button>收起地图</button></div>
         <div class="return-calibration"></div>
         <div class="return-map-box"></div>
+        <details class="drive-note" hidden>
+          <summary>为什么显示行程示意？</summary>
+          <p></p>
+        </details>
       </section>
       <div class="return-note"><span></span><a href="#shelf">返回书架 →</a></div>
     </div>`;
@@ -79,7 +83,7 @@ export function mountHomecoming(root,places,savePoints) {
     render(progress);
     notice.hidden=false;
     notice.textContent="地点已加密保存，往返路线已更新。";
-  });
+  },queryDrive);
   const date=find('[type="date"]'),seek=find('[type="range"]'),play=find(".return-play");
   const now=find(".return-now"),percent=find("output"),stops=find(".return-waypoints");
   const stage=find(".return-stage"),paint=drawScroll(find(".return-art"));

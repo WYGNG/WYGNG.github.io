@@ -1,4 +1,5 @@
-import {navigationLink} from "./home-routes.js?v=6";
+import {issues} from "./amap-status.js";
+import {navigationLink} from "./home-routes.js?v=7";
 import {parsePoint,validPoint} from "./place-points.js";
 
 const mapSite="https://wygng.github.io";
@@ -7,10 +8,7 @@ const errors={
   frame:"地图预览页未能加载。",
   sdk:"高德地图脚本未能加载。",
   plugin:"高德驾车组件未能加载。",
-  auth:"高德接口授权失败，请检查应用密钥、安全配置和域名白名单。",
-  quota:"高德接口已达调用限额。",
-  network:"高德服务暂时没有响应。",
-  route:"高德未返回可用的驾车路线。",
+  ...issues,
   start:"高德未能确定起点。",
   end:"高德未能确定终点。",
   both:"高德未能确定两个地点。",
@@ -126,10 +124,11 @@ function calibrate(box,leg,save) {
 
 // Only the selected leg enters the isolated map frame. Clear it on navigation
 // or session expiry, including any unsaved coordinates.
-export function routePreview(root,save) {
+export function routePreview(root,save,queryDrive) {
   const sheet=root.querySelector(".return-map"),status=sheet.querySelector("[role=status]");
   const holder=sheet.querySelector(".return-map-box"),box=sheet.querySelector(".return-calibration");
   const actions=sheet.querySelector(".return-map-actions");
+  const detail=sheet.querySelector(".drive-note");
   let trigger,timeout,events;
   function stop() {
     clearTimeout(timeout);
@@ -144,6 +143,9 @@ export function routePreview(root,save) {
     actions.replaceChildren();
     box.replaceChildren();
     status.textContent="";
+    detail.hidden=true;
+    detail.open=false;
+    detail.querySelector("p").textContent="";
     sheet.hidden=true;
   }
   sheet.querySelector("button").onclick=()=>{
@@ -177,17 +179,28 @@ export function routePreview(root,save) {
       }
     };
     timeout=setTimeout(()=>fail("frame"),12000);
-    window.addEventListener("message",e=>{
+    const {signal}=events;
+    let sent=false;
+    window.addEventListener("message",async e=>{
       if (e.origin!==mapSite || e.source!==frame.contentWindow || !e.data) return;
-      if (e.data.type==="ready") {
+      if (e.data.type==="ready" && !sent) {
+        sent=true;
         clearTimeout(timeout);
         // Allow the frame's own SDK, lookup and route timers to offer the map picker first.
-        timeout=setTimeout(()=>fail("network"),62000);
+        timeout=setTimeout(()=>fail("network"),queryDrive?74000:62000);
         const ends=[leg.from,leg.to];
         const plan=leg.train ? {rail:ends.map(p=>p.code)} : {
           road:ends.map(({name,city})=>({keyword:name,city})),
-          pins:ends.map(p=>p.point ?? null),fixed:ends.map(p=>!!p.code)
+          pins:ends.map(p=>p.point ?? null),fixed:ends.map(p=>!!p.code),via:leg.via ?? []
         };
+        if (!leg.train && queryDrive && plan.pins.every(validPoint)) {
+          try {
+            const answer=await queryDrive(plan.pins,signal);
+            if (answer?.route) plan.serverRoute=answer.route;
+            else if (Object.hasOwn(issues,answer?.issue)) plan.serverIssue=answer.issue;
+          } catch {plan.serverIssue="network";}
+          if (signal.aborted) return;
+        }
         frame.contentWindow.postMessage(plan,mapSite);
       }
       if (e.data.type==="points") update?.(e.data.points);
@@ -213,9 +226,14 @@ export function routePreview(root,save) {
       if (e.data.type!=="result" || typeof e.data.caption!=="string") return;
       stop();
       status.textContent=e.data.caption;
+      if (e.data.overview && update) {
+        detail.hidden=false;
+        const reason=Object.hasOwn(errors,e.data.code)?errors[e.data.code]:errors.route;
+        detail.querySelector("p").textContent=reason+" 地图仍可缩放、查看地点和播放行程，高德网页版可查看实际道路和路况。";
+      }
       if (update && !update(e.data.points,null,true)) status.textContent+=" · 高德暂未返回两端坐标。";
       sheet.scrollIntoView({block:"nearest"});
-    },{signal:events.signal});
+    },{signal});
     holder.append(frame);
     sheet.scrollIntoView({block:"nearest"});
   }};

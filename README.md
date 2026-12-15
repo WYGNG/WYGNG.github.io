@@ -20,7 +20,7 @@
 - 优先使用已保存的坐标，再尝试读取私库中的高德分享位置。缺少坐标时，自动按地名和地址查询。往返自驾和车站接驳共用地点。需要校准时，展开「调整位置（可选）」填写高德坐标或含坐标的地点链接，也可在定位失败时用底图选点。点击「加密保存」后应用修改，清空并保存可撤销手动定位。
 - 高铁段按北京时间和所选乘车日生成铁路 12306 查询链接。上海虹桥、九华山、南阳东的车站代码与[铁路站名表存档](https://github.com/pomerun/china-railway-station)交叉核对。参考站点与车站坐标取自 [Rail Time Atlas](https://github.com/sleepanda/rail-time-atlas) 所用的[中国铁路 GTFS](https://github.com/wensimehrp/chinese-railway-gtfs/releases/tag/gtfs-20261121-092339)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，车站位置源自 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，本页转换为 GCJ-02）。发车信息、停靠站与余票以铁路 12306 当日查询为准。
 
-「车窗视角」和「山水长卷」共用进度。自驾与两段接驳的「高德路线」使用高德返回的道路点列，按路段长度插值回放，可选择镜头跟随。高铁「看站序」使用上述快照中的两趟参考车次，站间虚线只表示次序。进度动画不采集设备定位。
+「车窗视角」和「山水长卷」共用进度。自驾与两段接驳取得高德道路数据后，地图按路段长度插值回放，可选择镜头跟随。高德未返回道路时，已有坐标的行程保留地图，标明起终点并用虚线示意地点顺序。点击「全程」或各地点可切换视角，图中城市只作示意。实际道路、用时和路况可在高德网页版查看。高铁「看站序」使用上述快照中的两趟参考车次，站间虚线只表示次序。进度动画不采集设备定位。
 
 运行 `node --test tests/homecoming.test.mjs tests/route-map.test.mjs tests/amap-driving.test.mjs` 验证站点衔接、导航参数、地点查询、驾车接口异常、日期、换乘时机和路线回放。
 

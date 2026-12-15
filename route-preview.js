@@ -1,12 +1,14 @@
-import {coordinates,services,mapPlayer} from "./route-map.js?v=3";
-import {planDrive} from "./amap-driving.js?v=2";
+import {coordinates,services,mapPlayer} from "./route-map.js?v=4";
+import {planDrive,routeCaption} from "./amap-driving.js?v=3";
+import {issues} from "./amap-status.js";
+import {validPoint} from "./place-points.js";
 
 // This document has no access to family cookies or archives. The parent sends
 // one requested segment without apartment details, never in a URL.
 const origin = "https://yugang-family.yugang.workers.dev";
 const send = data => parent.postMessage(data, origin);
 const fail = (error,type="error") => {
-  const allowed=["sdk","plugin","auth","quota","network","route","start","end","both","map"];
+  const allowed=["sdk","plugin","start","end","both","map",...Object.keys(issues)];
   send({type,code:allowed.includes(error?.message)?error.message:"map"});
 };
 
@@ -73,7 +75,32 @@ function pickOnMap(A,map,road,known,fixed) {
   });
 }
 
-async function preview({rail,road,pins,fixed}) {
+// These city centres illustrate the same stops as the scroll. They are never
+// used as search results, road geometry or inputs to the navigation link.
+const landmarks=new Map([
+  ["湖州",[120.087,30.894]],["宣城",[118.759,30.94]],["南京",[118.797,32.06]],
+  ["合肥",[117.227,31.821]],["信阳",[114.091,32.148]]
+]);
+
+function overview(A,map,points,via,code) {
+  const stops=[["起点",...points[0]],...via.filter(city=>landmarks.has(city))
+    .map(city=>[city,...landmarks.get(city)]),["终点",...points[1]]];
+  map.clearMap?.();
+  mapPlayer(A,map,document.body,{service:{stops},overview:true});
+  send({type:"result",points,overview:true,code:Object.hasOwn(issues,code)?code:"route",
+    caption:"行程示意 · 虚线仅表示地点顺序，实际道路请查看高德导航。"});
+}
+
+function drawRoad(A,map,points,route) {
+  const path=route.steps.flatMap(step=>step.path);
+  const line=new A.Polyline({path,strokeColor:"#137566",strokeWeight:6,isOutline:true,outlineColor:"#fff3d6"});
+  const pins=points.map((position,i)=>new A.Marker({position,anchor:"center",zIndex:220,
+    content:i?'<span class="road-end destination">终</span>':'<span class="road-end origin">起</span>'}));
+  map.add([line,...pins]);
+  return {map,route,points,caption:routeCaption(route)};
+}
+
+async function preview({rail,road,pins,fixed,via=[],serverRoute,serverIssue}) {
   const holder = document.getElementById("map");
   holder.textContent = "";
   const A = await loadAMap().catch(()=>{throw Error("sdk");});
@@ -91,12 +118,15 @@ async function preview({rail,road,pins,fixed}) {
   const createMap=()=>canvas ??= new A.Map(holder,{zoom:6,viewMode:"2D",resizeEnable:true});
   let result;
   try {
-    result=await planDrive(A,road,known,coords=>{
+    if (serverRoute && known.every(validPoint)) result=drawRoad(A,createMap(),known,serverRoute);
+    else result=await planDrive(A,road,known,coords=>{
       known=coords;
       send({type:"points",points:coords});
     },createMap);
   } catch (error) {
-    if (!known.every(Boolean) && createMap().on) {
+    if (known.every(validPoint) && A.Marker && A.Polyline) {
+      overview(A,createMap(),known,via,serverIssue || error.message);
+    } else if (!known.every(Boolean) && createMap().on) {
       pickOnMap(A,canvas,road,known,fixed);
       fail(error,"picker");
     } else fail(error);
