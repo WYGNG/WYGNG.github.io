@@ -22,7 +22,7 @@ body{isolation:isolate}.backdrop{z-index:-1}.bg-layer:first-child{background-ima
 
 .site-stats{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;font-size:11px;color:#eed7a6;text-shadow:0 1px 5px #000;z-index:4;padding:3px 8px;background:#14251d80}.site-stats b{font-weight:normal}.bottom-links{bottom:24px}footer{bottom:65px}.season-picker{bottom:145px}@media(max-width:650px){.site-stats{font-size:10px;gap:5px}.bottom-links{bottom:32px}footer{bottom:58px}.season-picker{bottom:auto}}
 
-.directory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px}.directory-grid a{display:flex;flex-direction:column;gap:5px;padding:12px;background:#f7ead0;border:1px solid #b99a62;border-radius:6px;text-decoration:none;color:#34463e}.directory-grid a:hover{background:#fff4db}.directory-grid small{font-size:11px;color:#806b48;overflow-wrap:anywhere}#directorySearch{width:100%}@media(min-width:651px){.hero nav{gap:8px}.hero nav button{min-height:48px;padding-block:7px}.hero{height:46vh;padding-top:30px}}@media(max-height:800px) and (min-width:651px){.hero nav button{min-height:42px;padding-block:4px}.hero nav{gap:5px}}
+@media(min-width:651px){.hero nav{gap:8px}.hero nav button{min-height:48px;padding-block:7px}.hero{height:46vh;padding-top:30px}}@media(max-height:800px) and (min-width:651px){.hero nav button{min-height:42px;padding-block:4px}.hero nav{gap:5px}}
 
 .contact-card{display:flex;flex-direction:column;gap:9px;padding:20px;background:#f7ead0;border:1px solid #b99a62;border-radius:8px;color:#34463e}.contact-card span{user-select:all}.contact-card button{align-self:start;padding:6px 12px}
 
