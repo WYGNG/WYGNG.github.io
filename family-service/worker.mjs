@@ -1,5 +1,5 @@
 import {validPoint,isShare} from "../place-points.js";
-import {resolveShare} from "./amap-share.mjs";
+import {attachShares,resolveShare} from "./amap-share.mjs";
 
 // A GitHub App installed only on the private repository issues user access tokens.
 const repo = "https://api.github.com/repos/WYGNG/WYGNG-private";
@@ -131,13 +131,12 @@ async function journeyWithShares(token,secret,book) {
     const envelope=decoder.decode(unbase(content));
     if (!envelope.startsWith("transfer1.")) return book;
     const links=await readImport(secret,envelope,"route-shares");
-    await Promise.all(["start","jiuhua","wolong"].map(async id=>{
-      const place=book.items[id];
-      if (!place || !isShare(links[id]) || validPoint(place.point)) return;
-      place.share=links[id];
-      const point=await resolveShare(place.share);
-      if (point) place.sharePoint=point;
-    }));
+    const ids=["start","jiuhua","wolong"].filter(id=>book.items[id] &&
+      isShare(links[id]) && !validPoint(book.items[id].point));
+    const entries=await Promise.all(ids.map(async id=>({
+      id,link:links[id],point:await resolveShare(links[id])
+    })));
+    attachShares(book.items,entries);
   } catch { /* Optional supplement. Preserve existing addresses on any failure. */ }
   return book;
 }
