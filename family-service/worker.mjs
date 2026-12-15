@@ -91,10 +91,13 @@ function hasMoments(items) {
     (!["love","birthdayLeft"].includes(role) || row.image)
   ));
 }
+function archivePath(book) {
+  return repo+"/contents/"+(book==="rooms" ? "home/rooms.enc" : book+"/archive.enc");
+}
 async function loadBook(token,secret,book) {
-  const path=repo+"/contents/"+book+"/archive.enc";
+  const path=archivePath(book);
   const file=await github(token,path+"?ref=main");
-  if(file.status===404) return ["couple","reminders"].includes(book) ? reply({},404) : {items:[],sha:null};
+  if(file.status===404) return ["couple","reminders","rooms"].includes(book) ? reply({},404) : {items:[],sha:null};
   if(!file.ok) return reply({},502);
   const {sha,size,content}=await file.json();
   if(size>9*1024*1024 || !/^[a-f0-9]{40}$/.test(sha)) return reply({},422);
@@ -107,7 +110,7 @@ async function loadBook(token,secret,book) {
     encrypted=await blob.text();
   }
   if(book==="home" && encrypted.startsWith("pending1.")) return reply({pending:true},428);
-  const items = ["home","couple","reminders"].includes(book) && encrypted.startsWith("transfer1.")
+  const items = ["home","couple","reminders","rooms"].includes(book) && encrypted.startsWith("transfer1.")
     ? await readImport(secret,encrypted,book)
     : await crypt(secret,book,encrypted,true);
   if(book==="couple" && !hasMoments(items)) return reply({},422);
@@ -121,6 +124,23 @@ async function familyReminders(token,secret) {
   const relatives=family.items.map(({kind,title,day,relation,calendar})=>({kind,title,day,relation,calendar}));
   const fixed=couple.items.filter(item=>item.kind).map(({kind,title,day})=>({kind,title,day}));
   return reply({items:[...relatives,...fixed]});
+}
+// The drawing is immutable here. Only the named room’s notes and costs may
+// change. GitHub's blob SHA still guards against a concurrent update.
+async function changeRoom(token,secret,input) {
+  const {sha,id,changes}=input;
+  if (!/^[a-f0-9]{40}$/.test(sha) || typeof id!=="string" || !changes) return reply({},400);
+  const {plan,dimensions,budget,spent,status}=changes;
+  if (![plan,dimensions].every(s=>typeof s==="string" && s.length<=4000) ||
+      ![budget,spent].every(n=>n===null || (Number.isSafeInteger(n) && n>=0 && n<=99999999999)) ||
+      !["待确认","已规划","施工中","已完成"].includes(status)) return reply({},400);
+  const current=await loadBook(token,secret,"rooms");
+  if (current instanceof Response) return current;
+  if (current.sha!==sha) return reply({},409);
+  const room=current.items.rooms.find(r=>r.id===id);
+  if (!room) return reply({},404);
+  Object.assign(room,{plan,dimensions,budget,spent,status});
+  return current.items;
 }
 async function handle(req,env) {
   const {pathname,origin,searchParams}=new URL(req.url);
@@ -171,13 +191,13 @@ async function handle(req,env) {
   if(pathname==="/api/logout" && req.method==="POST")
     return new Response("{}",{headers:{...headers,"Set-Cookie":cookie("session","",0)}});
   const book=pathname.slice(5);
-  if(pathname!=="/api/"+book || !books.includes(book)) return reply({},404);
+  if(pathname!=="/api/"+book || (!books.includes(book) && book!=="rooms")) return reply({},404);
   const session=await readSession(req,env,"session");
   if(!session) return reply({},401);
   const token=session.token;
   const info=await github(token,repo);
   if(!info.ok || (await info.json()).private!==true) return reply({},403);
-  const path=repo+"/contents/"+book+"/archive.enc";
+  const path=archivePath(book);
   if(book==="home" && req.method==="POST") return prepareImport(token,env.DATA_KEY);
   if(req.method==="GET") {
     if (book==="reminders") return familyReminders(token,env.DATA_KEY);
@@ -186,15 +206,20 @@ async function handle(req,env) {
   }
   if(book==="reminders" || req.method!=="PUT") return reply({},405);
   if(!req.headers.get("Content-Type")?.startsWith("application/json")) return reply({},415);
-  const limit=6*1024*1024;
+  const limit=book==="rooms"?65536:6*1024*1024;
   if(Number(req.headers.get("Content-Length"))>limit) return reply({},413);
   const bytes=await req.arrayBuffer();
   if(bytes.byteLength>limit) return reply({},413);
-  const {items,sha}=JSON.parse(decoder.decode(bytes));
-  if(!Array.isArray(items) || !items.every(row=>row &&
+  let input;
+  try { input=JSON.parse(decoder.decode(bytes)); } catch { return reply({},400); }
+  if (!input || typeof input!=="object") return reply({},400);
+  const {sha}=input;
+  const items=book==="rooms" ? await changeRoom(token,env.DATA_KEY,input) : input.items;
+  if (items instanceof Response) return items;
+  if(book!=="rooms" && (!Array.isArray(items) || !items.every(row=>row &&
       ["title","day","body","category","image"].every(k=>typeof row[k]==="string") &&
       (!row.image || /^data:image\/(jpeg|png|webp);base64,/.test(row.image))) ||
-      !(sha===null || typeof sha==="string" && /^[a-f0-9]{40}$/.test(sha))) return reply({},400);
+      !(sha===null || typeof sha==="string" && /^[a-f0-9]{40}$/.test(sha)))) return reply({},400);
   if(book==="couple" && (!sha || !hasMoments(items))) return reply({},400);
   const encrypted=await crypt(env.DATA_KEY,book,items);
   const saved=await github(token,path,{method:"PUT",body:JSON.stringify({

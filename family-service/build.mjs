@@ -2,7 +2,7 @@ import {mkdir, readFile, writeFile, copyFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 await mkdir('site/assets/chapters',{recursive:true});
-for(const file of ['family.css','couple-stage.js','family-calendar.js','lunar-years.js','family-reminders.js',
+for(const file of ['family.css','family-rooms.js','couple-stage.js','family-calendar.js','lunar-years.js','family-reminders.js',
   'assets/autumn.webp','assets/summer.webp', ...['01','06','08'].map(id=>'assets/chapters/chapter-'+id+'.webp')])
   await copyFile('../'+file,'site/'+file);
 const html=await readFile('../family.html','utf8');

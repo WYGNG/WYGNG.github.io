@@ -19,8 +19,12 @@ function element(tag, text, parent) {
   return node;
 }
 const privateViews = ["couple","reminders"];
-let calendar, midnight, disposeStage, disposeReminders;
+let calendar, midnight, disposeStage, disposeReminders, disposeRooms;
 function clearMoments() {
+  disposeRooms?.();
+  disposeRooms=undefined;
+  $("residence").replaceChildren();
+  $("residence").hidden=true;
   clearTimeout(midnight);
   disposeReminders?.();
   disposeReminders = undefined;
@@ -218,6 +222,35 @@ $("editor").onsubmit = async event => {
     controls.forEach(n => n.disabled = false);
   }
 };
+async function openResidence(token) {
+  const host=$("residence");
+  host.hidden=false;
+  host.textContent="正在展开住宅图…";
+  try {
+    const [view,book]=await Promise.all([import("./family-rooms.js"),api("rooms")]);
+    if (request!==token || !authenticated) return;
+    disposeRooms=view.mountResidence(host,book,{
+      begin() {
+        if (!discard()) return false;
+        closeEditor();
+        return true;
+      },
+      discard,
+      change(value) { if (token===request) dirty=value; },
+      async save(patch) {
+        if (token!==request || saving || !authenticated) throw Error("登录已失效。");
+        saving=true;
+        try {
+          const result=await api("rooms",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(patch)});
+          if (token!==request) throw Error("已锁定。");
+          return result.sha;
+        } finally { saving=false; }
+      }
+    });
+  } catch {
+    if (request===token) host.textContent="互动户型暂时无法载入，下方原始档案仍可使用。";
+  }
+}
 async function route() {
   const name = location.hash.slice(1);
   if (!discard()) return history.replaceState(null,"","#"+volume);
@@ -266,6 +299,7 @@ async function route() {
     if (token !== request) return;
     data.set(volume,book);
     if (volume==="couple") renderMoments();
+    if (volume==="home" && cloud && authenticated) openResidence(token);
     $("new").disabled = $("filter").disabled = false;
     render();
   } catch (e) { if (token===request) show(e.message); }

@@ -250,3 +250,45 @@ select{display:block;width:100%;background:#fffaf0;color:inherit;font:inherit;pa
   .birthday p span{display:block}
   .birthday p span::before{content:""}
 }
+
+/* Private, data-driven floor plan */
+#book:has(#residence:not([hidden])){max-width:980px}
+#residence{margin-bottom:24px;padding-bottom:12px;border-bottom:1px solid #bfa574}
+#residence h3{font:normal 24px KaiTi,serif;margin:0}
+.dwelling-head,.dwelling-summary{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dwelling-head button{padding:6px 9px;background:transparent;color:#174139;white-space:nowrap;font-size:14px}
+.dwelling-summary{margin:15px 0;background:#164b43;color:#edd7a0;padding:14px 5px;border-radius:6px;text-align:center;font-size:14px}
+.dwelling-summary div{flex:1;min-width:0;overflow-wrap:anywhere}
+.dwelling-summary div+div{border-left:1px solid #eaca8c57}
+.dwelling-summary b{display:block;font:normal clamp(14px,2.5vw,21px)/1.35 Georgia,serif;color:#fff5d9;margin-top:4px}
+.dwelling-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:24px;align-items:start}
+.dwelling-floor{position:relative;background-color:#ecdfc4;background-image:linear-gradient(#98754b11 1px,transparent 1px),
+ linear-gradient(90deg,#98754b11 1px,transparent 1px);background-size:22px 22px;border:3px double #c19e65;border-radius:7px}
+.dwelling-floor>span{position:absolute;bottom:4px;right:8px;font-size:13px}
+.dwelling-floor svg{display:block;width:100%;max-height:600px}
+.room-area{cursor:pointer;outline:none}
+.room-floor{fill:#fff9e9;stroke:#223d38;stroke-width:8;stroke-linejoin:round}
+.room-area:is(:hover,:focus-visible,[aria-pressed=true]) .room-floor{fill:#b8d8c3}
+.room-area:focus-visible .room-floor{stroke:#b24329;stroke-width:10}
+.room-pin{text-anchor:middle;font:bold 18px serif;fill:#1a3936}
+.room-pin .room-size{font:16px Georgia,serif}
+.room-area[aria-pressed=true] .room-pin rect{fill:#963d2a;stroke:#e8bf79}
+.room-area[aria-pressed=true] text{fill:#fff1cb}
+.dwelling-card{overflow-wrap:anywhere}
+.dwelling-card label{margin-top:0}
+.dwelling-card h4{margin:8px 0;font-size:23px}
+.dwelling-card small{background:#913f2a;color:#fff4d1;border-radius:3px;padding:4px 10px}
+.dwelling-card dt{color:#8e4227;border-top:1px solid #bf9b5e85;padding-top:9px}
+.dwelling-card dd{margin:3px 0 12px;white-space:pre-wrap;line-height:1.7}
+.dwelling-caption,.dwelling-card p{font-size:14px;color:#695032}
+#residence dialog{max-height:88dvh;width:min(92%,560px);padding:22px;background:#fff7e7;color:#143932;border:3px double #bf9b5e;border-radius:8px}
+#residence dialog::backdrop{background:#0a1817ca;backdrop-filter:blur(6px)}
+#residence [role=alert]{color:#902b22}
+@media(max-width:670px){
+ .dwelling-grid{grid-template-columns:1fr;gap:16px}
+ .dwelling-floor svg{max-height:470px}
+ .dwelling-summary{font-size:12px}
+ #residence h3{font-size:19px}
+ .dwelling-card label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .dwelling-card select{width:55%;margin:0}
+}
