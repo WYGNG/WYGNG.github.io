@@ -2,6 +2,12 @@
 
 正式背景位于 assets/，四季 spring/summer/autumn/winter.webp 与编年史 chronicle.webp。替换同名文件即可升级画质。旧站保留于 backup/legacy。人生记录仅保存在当前浏览器，外部资源尚未自动同步。
 
+## 首页赏景
+
+按 `C` 看上海黄浦江，`J` 看九华山天台峰，`S` 看未来海滨，`W` 看南阳卧龙岗。也可点选四季旁的场景按钮。浏览器会记住选中的风景，点「返回四季」恢复原有轮播或天气联动。搜索、输入法组字和栏目打开时，场景快捷键暂停响应。
+
+`assets/` 下的 `shanghai.webp`、`jiuhua.webp`、`seaside.webp` 和 `wolonggang.webp` 均为 AI 原创风景画面（1672 × 941），并非现场摄影。`vistas.js` 按画面坐标绘制动效，换图时请同步调整动画位置和 `app.js` 中的竖屏取景中心。动画尊重系统的减少动态效果偏好，也可以在首页手动开关。
+
 ## 山河足迹
 
 [山河足迹](https://wygng.github.io/#travel) 读取 `assets/travel-records.json` 中已确认公开的城市级记录。

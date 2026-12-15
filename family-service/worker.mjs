@@ -122,10 +122,6 @@ async function familyReminders(token,secret) {
   const fixed=couple.items.filter(item=>item.kind).map(({kind,title,day})=>({kind,title,day}));
   return reply({items:[...relatives,...fixed]});
 }
-function landing(book,mono) {
-  const mode=mono ? "?mono="+mono : "";
-  return "/family.html"+mode+"#"+book;
-}
 async function handle(req,env) {
   const {pathname,origin,searchParams}=new URL(req.url);
   if(origin!==env.ORIGIN) return reply({},403);
@@ -148,11 +144,9 @@ async function handle(req,env) {
   const callback = origin+"/auth/callback";
   if(pathname==="/auth/login" && req.method==="GET") {
     const book=books.includes(searchParams.get("book"))?searchParams.get("book"):"shelf";
-    const mode=searchParams.get("mono");
-    const mono=mode==="1" || mode==="0" ? mode : null;
-    if (await readSession(req,env,"session")) return redirect(landing(book,mono));
+    if (await readSession(req,env,"session")) return redirect("/family.html#"+book);
     const state=url64(random(32)),verifier=url64(random(32));
-    const value=await crypt(env.SESSION_KEY,"flow",{state,verifier,book,mono,expires:Date.now()+600000});
+    const value=await crypt(env.SESSION_KEY,"flow",{state,verifier,book,expires:Date.now()+600000});
     const params=new URLSearchParams({client_id:env.CLIENT_ID,redirect_uri:callback,state,
       code_challenge:url64(new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(verifier)))),
       code_challenge_method:"S256"});
@@ -172,7 +166,7 @@ async function handle(req,env) {
     const me=await github(token,"https://api.github.com/user");
     if(!me.ok || (await me.json()).id!==owner) return reply({error:"此账号无权访问。"},403);
     const session=await crypt(env.SESSION_KEY,"session",{token,expires:Date.now()+1800000});
-    return redirect(landing(flow.book,flow.mono),cookie("session",session,1800),cookie("flow","",0));
+    return redirect("/family.html#"+flow.book,cookie("session",session,1800),cookie("flow","",0));
   }
   if(pathname==="/api/logout" && req.method==="POST")
     return new Response("{}",{headers:{...headers,"Set-Cookie":cookie("session","",0)}});

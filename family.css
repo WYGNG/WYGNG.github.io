@@ -250,8 +250,3 @@ select{display:block;width:100%;background:#fffaf0;color:inherit;font:inherit;pa
   .birthday p span{display:block}
   .birthday p span::before{content:""}
 }
-
-html[data-mono="1"]{filter:grayscale(100%);background:#252525}
-html[data-mono="1"] body{background-color:transparent}
-header [data-mono-switch]{border-radius:24px;font-size:14px;padding:7px 12px;background:#10373099}
-@media(max-width:360px){header [data-mono-switch]{padding-inline:9px}}
