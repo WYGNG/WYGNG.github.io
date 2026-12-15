@@ -34,9 +34,11 @@ function anniversary(day, today) {
     next:new Date(next).toISOString().slice(0,10)
   };
 }
-let midnight;
+let midnight, disposeStage;
 function clearMoments() {
   clearTimeout(midnight);
+  disposeStage?.();
+  disposeStage = undefined;
   for (const el of [$("together"),$("moments")]) {
     el.hidden = true;
     el.replaceChildren();
@@ -89,6 +91,16 @@ function renderMoments() {
     }
   }
   element("small","公历 · 北京时间　｜　生肖图为 AI 创作",panel).className="moment-credit";
+  const stage = element("section","",panel);
+  stage.className = "sparring";
+  stage.setAttribute("aria-label","鼠兔过招");
+  stage.hidden = true;
+  import("./couple-stage.js").then(({mountStage})=>{
+    if (stage.isConnected) disposeStage = mountStage(stage);
+  }).catch(()=>{
+    // Animation is optional. A failed download must not block the private journal.
+    stage.remove();
+  });
   element("h3","相伴日记",panel).className="diary-title";
   hero.hidden = panel.hidden = false;
   midnight = setTimeout(renderMoments,dayMs-local%dayMs+100);
