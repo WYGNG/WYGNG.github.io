@@ -29,3 +29,7 @@ button{background:var(--teal);color:#fff4d9;border-radius:5px;cursor:pointer}
   .map-playback{font-size:13px;gap:6px;flex-wrap:wrap}
   .map-playback output{order:4;width:100%;text-align:center}
 }
+.pick-road{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:9px;font-size:14px}
+.pick-road button{padding:7px 12px;color:#174740;background:transparent;border:1px solid var(--rail)}
+.pick-road button[aria-pressed=true]{background:#943e2c;color:#fff1ce}
+.pick-road span{flex:1 1 200px}

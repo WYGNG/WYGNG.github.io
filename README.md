@@ -16,12 +16,13 @@
 
 在「家庭小筑」登录后进入「回家」。可切换自驾与高铁、交换起点和终点。点击沿途站点或拖动进度条可定位到某一段。长卷采用 AI 原创山水画，车辆、飞鸟和水光由 SVG 绘制。画中路线、停靠顺序与动画进度仅作示意。
 
-- 常用地点通过登录后的只读接口加载。公开文件只包含站点、城市和示意路线。点击「高德路线」后，独立页面按地名向高德查询并显示分段指引，楼栋房号不参与查询。起终点都有坐标时才生成网页版或手机导航链接。高德无法规划时，可分别搜索起点和终点。
+- 常用地点登录后从私库加载。点击「高德路线」后，独立页面按所在城市分别定位起终点，再请求驾车指引。只要两端坐标齐全，就能打开高德网页版或手机导航，无需等待站内规划成功。楼栋和房号不参与查询。
+- 自动定位失败时，可在底图选点，或展开「校准起终点」粘贴高德坐标或含坐标的地点链接。核对后点击「加密保存」，往返自驾和车站接驳就能复用这些地点。清空已保存的坐标并再次保存可取消定位。
 - 高铁段按北京时间和所选乘车日生成铁路 12306 查询链接。上海虹桥、九华山、南阳东的车站代码与[铁路站名表存档](https://github.com/pomerun/china-railway-station)交叉核对。参考站点与车站坐标取自 [Rail Time Atlas](https://github.com/sleepanda/rail-time-atlas) 所用的[中国铁路 GTFS](https://github.com/wensimehrp/chinese-railway-gtfs/releases/tag/gtfs-20261121-092339)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，车站位置源自 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，本页转换为 GCJ-02）。发车信息、停靠站与余票以铁路 12306 当日查询为准。
 
 「车窗视角」和「山水长卷」共用进度。自驾与两段接驳的「高德路线」使用高德返回的道路点列，按路段长度插值回放，可选择镜头跟随。高铁「看站序」使用上述快照中的两趟参考车次，站间虚线只表示次序。进度动画不采集设备定位。
 
-运行 `node --test tests/homecoming.test.mjs tests/route-map.test.mjs` 验证站点衔接、导航参数、日期、换乘时机和路线回放。
+运行 `node --test tests/homecoming.test.mjs tests/route-map.test.mjs tests/amap-driving.test.mjs` 验证站点衔接、导航参数、地点查询、驾车接口异常、日期、换乘时机和路线回放。
 
 ## 山河足迹
 

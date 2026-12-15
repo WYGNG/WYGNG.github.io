@@ -120,18 +120,19 @@ export const services={
 
 // JSAPI versions return LngLat objects, POIs wrapping a location, or tuples.
 // A route geometry is also usable when the endpoint object is missing.
-function coordinates(value) {
+export function coordinates(value) {
   const point=value?.location ?? value;
   const lng=point?.getLng?.() ?? point?.lng ?? point?.[0];
   const lat=point?.getLat?.() ?? point?.lat ?? point?.[1];
-  return Number.isFinite(lng) && Number.isFinite(lat) ? [lng,lat] : null;
+  const numeric=n=>typeof n==="number" || (typeof n==="string" && /^-?\d+(?:\.\d+)?$/.test(n));
+  return numeric(lng) && numeric(lat) && Number.isFinite(+lng) && Number.isFinite(+lat) ? [+lng,+lat] : null;
 }
 
 export function drivingPoints(result) {
   const steps=result.routes?.[0]?.steps;
   return [
-    coordinates(result.origin) ?? coordinates(steps?.[0]?.path?.[0]),
-    coordinates(result.destination) ?? coordinates(steps?.at(-1)?.path?.at(-1))
+    coordinates(result.origin) ?? coordinates(result.start) ?? coordinates(steps?.[0]?.path?.[0]),
+    coordinates(result.destination) ?? coordinates(result.end) ?? coordinates(steps?.at(-1)?.path?.at(-1))
   ];
 }
 

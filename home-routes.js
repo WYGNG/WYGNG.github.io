@@ -1,3 +1,5 @@
+import {validPoint} from "./place-points.js";
+
 // Only public station coordinates live here. Home POIs arrive after sign-in.
 const hongqiao = {name:"上海虹桥站",city:"上海市",point:[121.320713,31.194014],code:"AOH"};
 
@@ -15,15 +17,16 @@ export const destinations = {
 };
 
 // Explicit projection keeps unit numbers out of legs, links and map messages.
-function poi({name,city}) {
+function poi(places,id) {
+  const {name,city,point}=places[id];
   if (!name || !city || typeof name!=="string" || typeof city!=="string") throw Error("地点不完整");
-  return {name,city};
+  return {name,city,id,...(validPoint(point)?{point}:{})};
 }
 
 export function routeFor(key,mode,places,reverse=false) {
   const target=destinations[key];
   const rail=mode==="rail";
-  const from=poi(places[reverse?key:"start"]),to=poi(places[reverse?"start":key]);
+  const from=poi(places,reverse?key:"start"),to=poi(places,reverse?"start":key);
   const [depart,arrive]=reverse ? [target.station,hongqiao] : [hongqiao,target.station];
   const labels=rail ? ["上海","上海虹桥",...target.rail,target.station.name,target.name]
                     : ["上海",...target.drive,target.name];
@@ -58,14 +61,13 @@ export function trainLink(leg,date) {
 
 // The URI needs both resolved GCJ-02 positions. Sending ",,name" can silently
 // drop a waypoint or switch to the visitor's current location.
-export function navigationLink(leg,points,native=false) {
+export function navigationLink(leg,points=[],native=false) {
   if (leg.train || !Array.isArray(points)) return null;
-  const ends=[leg.from,leg.to].map((place,i)=>place.point ?? points[i]);
-  if (!ends.every(p=>Array.isArray(p) && p.length===2 && p.every(Number.isFinite)
-    && p[0]>=73 && p[0]<=136 && p[1]>=3 && p[1]<=54)) return null;
+  const ends=[leg.from,leg.to].map((place,i)=>place.code ? place.point : i in points ? points[i] : place.point);
+  if (!ends.every(validPoint)) return null;
   if (ends[0][0]===ends[1][0] && ends[0][1]===ends[1][1]) return null;
   const waypoint=(p,i)=>{
-    const label=(p.point?p.name:p.city+p.name).replaceAll(",","，");
+    const label=(p.code?p.name:p.city+p.name).replaceAll(",","，");
     return ends[i].join(",")+","+encodeURIComponent(label);
   };
   return "https://uri.amap.com/navigation?from="+waypoint(leg.from,0)

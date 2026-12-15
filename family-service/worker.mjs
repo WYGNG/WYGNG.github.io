@@ -1,3 +1,5 @@
+import {validPoint} from "../place-points.js";
+
 // A GitHub App installed only on the private repository issues user access tokens.
 const repo = "https://api.github.com/repos/WYGNG/WYGNG-private";
 const owner = 36793022;
@@ -143,6 +145,26 @@ async function changeRoom(token,secret,input) {
   Object.assign(room,{plan,dimensions,budget,spent,status});
   return current.items;
 }
+// Only the coordinates for explicitly selected home locations can change.
+// Keep names, unit numbers and the other places from the authenticated file.
+async function changePoints(token,secret,input) {
+  const {sha,points}=input;
+  if (typeof sha!=="string" || !/^[a-f0-9]{40}$/.test(sha) ||
+      !points || typeof points!=="object" || Array.isArray(points) ||
+      !Object.keys(points).length || !Object.entries(points).every(([id,p])=>
+        ["start","jiuhua","wolong"].includes(id) && (p===null || validPoint(p)))) return reply({},400);
+  const current=await loadBook(token,secret,"homecoming");
+  if (current instanceof Response) return current;
+  if (current.sha!==sha) return reply({},409);
+  for (const [id,point] of Object.entries(points)) {
+    const place=current.items[id];
+    if (!place) return reply({},400);
+    if (point===null) delete place.point;
+    else place.point=point;
+  }
+  return current.items;
+}
+
 async function handle(req,env) {
   const {pathname,origin,searchParams}=new URL(req.url);
   if(origin!==env.ORIGIN) return reply({},403);
@@ -191,8 +213,10 @@ async function handle(req,env) {
   }
   if(pathname==="/api/logout" && req.method==="POST")
     return new Response("{}",{headers:{...headers,"Set-Cookie":cookie("session","",0)}});
-  const book=pathname.slice(5);
-  if(pathname!=="/api/"+book || (!books.includes(book) && book!=="rooms")) return reply({},404);
+  const editPoints=pathname==="/api/homecoming/points";
+  if (editPoints && req.method!=="PUT") return reply({},405);
+  const book=editPoints?"homecoming":pathname.slice(5);
+  if (!books.includes(book) && book!=="rooms") return reply({},404);
   const session=await readSession(req,env,"session");
   if(!session) return reply({},401);
   const token=session.token;
@@ -205,9 +229,9 @@ async function handle(req,env) {
     const result=await loadBook(token,env.DATA_KEY,book);
     return result instanceof Response ? result : reply(result);
   }
-  if(book==="reminders" || book==="homecoming" || req.method!=="PUT") return reply({},405);
+  if(book==="reminders" || (book==="homecoming" && !editPoints) || req.method!=="PUT") return reply({},405);
   if(!req.headers.get("Content-Type")?.startsWith("application/json")) return reply({},415);
-  const limit=book==="rooms"?65536:6*1024*1024;
+  const limit=editPoints?1024:book==="rooms"?65536:6*1024*1024;
   if(Number(req.headers.get("Content-Length"))>limit) return reply({},413);
   const bytes=await req.arrayBuffer();
   if(bytes.byteLength>limit) return reply({},413);
@@ -215,9 +239,10 @@ async function handle(req,env) {
   try { input=JSON.parse(decoder.decode(bytes)); } catch { return reply({},400); }
   if (!input || typeof input!=="object") return reply({},400);
   const {sha}=input;
-  const items=book==="rooms" ? await changeRoom(token,env.DATA_KEY,input) : input.items;
+  const items=editPoints ? await changePoints(token,env.DATA_KEY,input)
+    : book==="rooms" ? await changeRoom(token,env.DATA_KEY,input) : input.items;
   if (items instanceof Response) return items;
-  if(book!=="rooms" && (!Array.isArray(items) || !items.every(row=>row &&
+  if(!editPoints && book!=="rooms" && (!Array.isArray(items) || !items.every(row=>row &&
       ["title","day","body","category","image"].every(k=>typeof row[k]==="string") &&
       (!row.image || /^data:image\/(jpeg|png|webp);base64,/.test(row.image))) ||
       !(sha===null || typeof sha==="string" && /^[a-f0-9]{40}$/.test(sha)))) return reply({},400);

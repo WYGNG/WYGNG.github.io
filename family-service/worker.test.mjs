@@ -27,6 +27,12 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
       return Response.json({}, {status:transport?200:404});
     }
     if(url.includes("/contents/home/journey.enc")){
+      if (options.method==="PUT") {
+        const update=JSON.parse(options.body);
+        assert.equal(update.sha,sha);
+        journey=update.content;
+        return Response.json({content:{sha}});
+      }
       assert.ok(!options.method || options.method==="GET");
       return journey ? Response.json({sha,content:journey,size:journey.length}) : Response.json({}, {status:404});
     }
@@ -143,6 +149,21 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   assert.equal(trip.headers.get("Cache-Control"),"no-store");
   assert.deepEqual(await trip.json(),{sha,items:locations});
   for(const method of ["PUT","POST"]) assert.equal((await call("/api/homecoming",cookie,method,"{}")).status,405);
+  // Only the authenticated point patch can change the location archive.
+  const edit="/api/homecoming/points";
+  const pin={sha,points:{start:[121,31]}};
+  const updatePin=(body,auth=cookie)=>call(edit,auth,"PUT",JSON.stringify(body));
+  assert.equal((await updatePin(pin,"")).status,401);
+  assert.equal((await call(edit,cookie)).status,405);
+  assert.equal((await updatePin({...pin,sha:"0".repeat(40)})).status,409);
+  for (const points of [{}, {unit:[121,31]}, {start:[31,121]}, {start:"text"}, {start:[0,0]}, {start:[121,31,0]}])
+    assert.equal((await updatePin({sha,points})).status,400);
+  assert.equal((await updatePin({...pin,items:{start:{name:"changed"}}})).status,200);
+  assert.ok(!Buffer.from(journey,"base64").toString().includes("private-unit"));
+  const savedPlaces=await (await call("/api/homecoming",cookie)).json();
+  assert.deepEqual(savedPlaces.items,{start:{...locations.start,point:[121,31]}});
+  assert.equal((await updatePin({sha,points:{start:null}})).status,200);
+  assert.deepEqual((await (await call("/api/homecoming",cookie)).json()).items,locations);
   // Use a synthetic plan. A successful save must not alter other rooms,
   // geometry, the original archive, or a different book.
   assert.equal((await call("/api/rooms",cookie)).status,404);
