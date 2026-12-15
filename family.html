@@ -5,7 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>家庭小筑 · 山河入夢</title>
-  <link rel="stylesheet" href="family.css?v=5">
+  <link rel="stylesheet" href="family.css?v=6">
   <script defer src="family.js?v=4"></script>
 </head>
 <body>
@@ -13,20 +13,22 @@
   <a href="./">‹ 返回山河</a>
   <h1>家庭小筑 <span>家</span></h1>
   <nav aria-label="私人档案">
-    <a class="private-home" href="https://github.com/WYGNG/WYGNG-private" target="_blank" rel="noopener noreferrer">打开全部私人档案 ↗</a>
-    <p>家庭资料、人生档案与日记由 GitHub 管理访问权限。若出现 404，请检查登录账号和权限。</p>
+    <a class="private-home" href="https://github.com/WYGNG/WYGNG-private" target="_blank" rel="noopener noreferrer">使用 GitHub 账号访问私人档案 ↗</a>
+    <p>请在 GitHub 登录有权限的账号。若看到 404，请确认账号和仓库访问权限。</p>
   </nav>
   <p id="message" role="status">正在读取本机档案…</p>
   <form id="gate" hidden>
-    <h2>本机加密档案</h2>
-    <p>以下档案只保存在此浏览器，不会自动同步到 GitHub。</p>
-    <strong>哪两个质数相乘得到这个数？</strong>
-    <code id="product">59276451295448180832036886573364145026216388582757193686611081304346007596574762632545081032801670416279601654215775596030758179743153874540886544283962075338140389916120310401797347871393789011053219</code>
-    <p>每个质数 100 位，顺序不限。可在任一栏粘贴两行数字。</p>
-    <label>第一枚质数<input id="first" type="password" inputmode="numeric" maxlength="100" required autocomplete="off"></label>
-    <label>第二枚质数<input id="second" type="password" inputmode="numeric" maxlength="100" required autocomplete="off"></label>
-    <label>或选择本机密钥文件<input type="file" id="factors" accept=".txt"></label>
-    <button id="enter" type="submit">进入</button>
+    <details>
+      <summary>打开本机加密档案</summary>
+      <p>以下档案只保存在此浏览器，不会自动同步到 GitHub。</p>
+      <strong>哪两个质数相乘得到这个数？</strong>
+      <code id="product">59276451295448180832036886573364145026216388582757193686611081304346007596574762632545081032801670416279601654215775596030758179743153874540886544283962075338140389916120310401797347871393789011053219</code>
+      <p>每个质数 100 位，顺序不限。可在任一栏粘贴两行数字。</p>
+      <label>第一枚质数<input id="first" type="password" inputmode="numeric" maxlength="100" required autocomplete="off"></label>
+      <label>第二枚质数<input id="second" type="password" inputmode="numeric" maxlength="100" required autocomplete="off"></label>
+      <label>或选择本机密钥文件<input type="file" id="factors" accept=".txt"></label>
+      <button id="enter" type="submit">进入</button>
+    </details>
   </form>
   <form id="restore" hidden>
     <p>首次绑定此浏览器需验证档案密码。只在私人设备上绑定，之后回答问题即可进入。</p>
