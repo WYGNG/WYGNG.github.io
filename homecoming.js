@@ -1,6 +1,5 @@
 import {destinations,routeFor,journeyAt,chinaToday,trainLink,navigationLink} from "./home-routes.js";
 import {carriage} from "./carriage.js";
-import {services,mapPlayer} from "./route-map.js";
 import {drawScroll} from "./home-scroll.js";
 
 const icons={
@@ -14,19 +13,18 @@ const icons={
 };
 const icon=name=>`<svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${icons[name]}</svg>`;
 
-// An optional live AMap preview for each road segment. Keep the outbound links
-// independent of SDK availability and disregard replies after switching journeys.
-function routePreview(root,loadAMap) {
+// The AMap SDK runs on the public site's separate origin, never in the vault.
+// Send only the chosen leg, after a click. No address enters the frame URL.
+const mapSite="https://wygng.github.io";
+function routePreview(root) {
   const sheet=root.querySelector(".return-map"),status=sheet.querySelector("[role=status]");
   const holder=sheet.querySelector(".return-map-box");
-  let map,trigger,timeout,disposeMap;
+  let trigger,timeout,events;
   function close() {
     clearTimeout(timeout);
+    events?.abort();
     trigger?.setAttribute("aria-expanded","false");
     trigger=null;
-    disposeMap?.();disposeMap=null;
-    map?.destroy();
-    map=null;
     holder.replaceChildren();
     sheet.hidden=true;
   }
@@ -35,30 +33,25 @@ function routePreview(root,loadAMap) {
     close();
     previous?.focus();
   };
-  return {close,async open(leg,button,link) {
+  return {close,open(leg,button,link) {
     const same=button===trigger;
     close();
     if (same) return;
     trigger=button;
     button.setAttribute("aria-expanded","true");
     sheet.hidden=false;
-    const service=leg.train && services[leg.to.code];
-    status.textContent=service?"正在展开高铁站序…":"正在向高德查询驾车路线…";
-    const frame=document.createElement("div");
-    holder.append(frame);
-    sheet.scrollIntoView({block:"nearest"});
-    const current=()=>frame.isConnected && trigger===button;
+    status.textContent=leg.train?"正在展开高铁站序…":"正在向高德查询驾车路线…";
+    const frame=document.createElement("iframe");
+    frame.title=leg.train?"参考站序":"高德驾车路线";
+    frame.referrerPolicy="no-referrer";
+    frame.sandbox="allow-scripts allow-same-origin";
+    frame.src=mapSite+"/route-preview.html";
+    events=new AbortController();
     const fail=()=>{
-      if (!current()) return;
-      clearTimeout(timeout);
-      map?.destroy();
-      map=null;
-      frame.remove();
-      if (service) {
-        status.textContent="地图暂不可用 · "+service.number+" 参考站序　"+service.stops.map(([name])=>name).join(" → ");
-        return;
-      }
-      status.textContent="暂时无法显示路线，可用「高德导航」或";
+      events.abort();
+      holder.replaceChildren();
+      status.textContent=leg.train ? "地图暂不可用，请在 12306 查看车次与经停站。" : "地图暂不可用，请点击高德导航或";
+      if (leg.train) return;
       const search=document.createElement("a");
       search.href="https://uri.amap.com/search?"+new URLSearchParams({
         keyword:leg.to.name,city:leg.to.city,src:"yugang",callnative:"1"
@@ -68,53 +61,45 @@ function routePreview(root,loadAMap) {
       search.textContent="在高德搜索终点 ↗";
       status.append(search);
     };
-    timeout=setTimeout(fail,18000);
-    try {
-      const A=await loadAMap();
-      if (!current()) return;
-      if (service) {
-        clearTimeout(timeout);
-        map=new A.Map(frame,{zoom:6,center:leg.from.point,viewMode:"2D"});
-        status.textContent=service.number+" 参考站序 · 虚线连接车站，不代表实际轨道。";
-        disposeMap=mapPlayer(A,map,sheet,{service});
-        return;
+    timeout=setTimeout(fail,22000);
+    window.addEventListener("message",e=>{
+      if (e.origin!==mapSite || e.source!==frame.contentWindow || !e.data) return;
+      if (e.data.type==="ready") {
+        const plan=leg.train ? {rail:[leg.from.code,leg.to.code]} :
+          {road:[leg.from,leg.to].map(({name,city})=>({keyword:name,city}))};
+        frame.contentWindow.postMessage(plan,mapSite);
       }
-      A.plugin("AMap.Driving",()=>{
-        if (!current()) return;
-        try {
-          map=new A.Map(frame,{zoom:6,center:leg.from.point,viewMode:"2D"});
-          const driving=new A.Driving({map,autoFitView:true});
-          const places=[leg.from,leg.to].map(p=>({keyword:p.name,city:p.city}));
-          driving.search(places,(state,result)=>{
-            if (!current()) return;
-            const route=result?.routes?.[0];
-            if (state!=="complete" || !Number.isFinite(route?.time) || !Number.isFinite(route?.distance)) return fail();
-            clearTimeout(timeout);
-            const mins=Math.ceil(route.time/60);
-            const duration=mins>=60?Math.floor(mins/60)+" 小时 "+mins%60+" 分钟":mins+" 分钟";
-            status.textContent="高德驾车 · "+(route.distance/1000).toFixed(1)+" 公里 · 预计 "+duration;
-            const points=[result.origin,result.destination].map(p=>p && Number.isFinite(p.lng) && Number.isFinite(p.lat)?[p.lng,p.lat]:null);
-            link.dataset.planned="1";
-            link.href=navigationLink(leg,points);
-            disposeMap=mapPlayer(A,map,sheet,{route});
-          });
-        } catch { fail(); }
-      });
-    } catch { fail(); }
+      if (e.data.type==="error") {clearTimeout(timeout);fail();}
+      if (e.data.type!=="result" || typeof e.data.caption!=="string") return;
+      clearTimeout(timeout);
+      events.abort();
+      status.textContent=e.data.caption;
+      const points=e.data.points;
+      if (!leg.train && Array.isArray(points) && points.length===2 &&
+          points.every(p=>Array.isArray(p) && p.length===2 && p.every(Number.isFinite)
+            && Math.abs(p[0])<=180 && Math.abs(p[1])<=90)) link.href=navigationLink(leg,points);
+    },{signal:events.signal});
+    holder.append(frame);
+    sheet.scrollIntoView({block:"nearest"});
   }};
 }
 
-export function mountHomecoming(root,loadAMap) {
+export function mountHomecoming(root,places) {
   const find=selector=>root.querySelector(selector);
   root.innerHTML=`
     <div class="return-heading">
       <h2>回家<small>归途</small></h2>
-      <div class="return-dest" role="group" aria-label="目的地">
+      <div class="return-dest" role="group" aria-label="家乡">
         ${Object.entries(destinations).map(([key,d])=>`<button data-target="${key}"><span>${d.region} · </span>${d.name}</button>`).join("")}
       </div>
       <div class="return-mode" role="group" aria-label="交通方式">
         <button data-mode="drive">${icon("drive")}自驾</button><button data-mode="rail">${icon("rail")}高铁</button>
       </div>
+    </div>
+    <div class="return-addresses">
+      <div><small>出发</small><strong></strong></div>
+      <button class="return-flip" aria-label="交换起点和终点" title="交换起点和终点">⇄</button>
+      <div><small>到达</small><strong></strong></div>
     </div>
     <div class="return-scroll">
       <div class="return-stage">
@@ -122,7 +107,7 @@ export function mountHomecoming(root,loadAMap) {
         <svg viewBox="0 0 1000 377" class="return-art" aria-hidden="true"></svg>
         <canvas class="return-window" hidden aria-hidden="true"></canvas>
         <button class="return-lens" aria-pressed="false">车窗视角</button>
-        <span class="return-from">上海张江</span>
+        <span class="return-from"></span>
         <span class="return-to"></span>
       </div>
       <div class="return-player">
@@ -144,9 +129,9 @@ export function mountHomecoming(root,loadAMap) {
         <div><span role="status"></span><button>收起地图</button></div>
         <div class="return-map-box"></div>
       </section>
-      <div class="return-note"><span></span><a href="#travel">山河足迹 →</a></div>
+      <div class="return-note"><span></span><a href="#shelf">返回书架 →</a></div>
     </div>`;
-  const preview=routePreview(root,loadAMap);
+  const preview=routePreview(root);
   const date=find('[type="date"]'),seek=find('[type="range"]'),play=find(".return-play");
   const now=find(".return-now"),percent=find("output"),stops=find(".return-waypoints");
   const stage=find(".return-stage"),paint=drawScroll(find(".return-art"));
@@ -155,32 +140,6 @@ export function mountHomecoming(root,loadAMap) {
   const motion=matchMedia("(prefers-reduced-motion: reduce)");
   const selectors=root.querySelectorAll("[data-target],[data-mode]");
   let route,progress=0,playing=false,frame=0,last=0,shown=-1;
-  // Only refine a keyword destination with a matching local visitor centre.
-  // A direct URI still works when the browser cannot load the AMap SDK.
-  const resolved=new Map();
-  async function resolveCentre(leg,target,link) {
-    if (resolved.has(target)) {
-      link.href=navigationLink(leg,[null,resolved.get(target)]);
-      return;
-    }
-    try {
-      const A=await loadAMap();
-      if (!link.isConnected || !A.plugin) return;
-      A.plugin("AMap.PlaceSearch",()=>{
-        if (!link.isConnected || !A.PlaceSearch) return;
-        const search=new A.PlaceSearch({city:target.city,citylimit:true,pageSize:5});
-        search.search(leg.to.name,(state,result)=>{
-          if (state!=="complete" || !link.isConnected || link.dataset.planned) return;
-          const match=result.poiList?.pois?.find(item=>item.name?.includes(target.name) &&
-            /游客(服务)?中心$/.test(item.name) && Number.isFinite(item.location?.lng) && Number.isFinite(item.location?.lat));
-          if (!match) return;
-          const point=[match.location.lng,match.location.lat];
-          resolved.set(target,point);
-          link.href=navigationLink(leg,[null,point]);
-        });
-      });
-    } catch { /* Keep the keyword link available. */ }
-  }
   date.min=date.value=chinaToday();
   function updateTicket() {
     const ticket=find(".return-ticket");
@@ -197,18 +156,21 @@ export function mountHomecoming(root,loadAMap) {
       const row=document.createElement("div");
       row.className="return-leg";
       row.innerHTML=`<span class="return-leg-type">${icon(leg.train?"rail":"drive")}${leg.name}</span>
-        <div class="return-pair"><span>${leg.from.name}</span><i aria-hidden="true">→</i><span>${leg.to.name}</span></div>
+        <div class="return-pair"><span></span><i aria-hidden="true">→</i><span></span></div>
         <div class="return-actions">
           <button aria-expanded="false" aria-controls="returnMap" aria-label="${leg.name}，查看高德地图">${icon("map")}${leg.train?"看站序":"看地图"}</button>
-          <a class="${leg.train?"return-ticket":""}" target="_blank" rel="noopener noreferrer" aria-label="${leg.from.name}到${leg.to.name}，${leg.train?"铁路12306查车次":"高德导航"}">${leg.train?"12306 查车次":"高德导航"}${icon("arrow")}</a>
+          <a class="${leg.train?"return-ticket":""}" target="_blank" rel="noopener noreferrer">${leg.train?"12306 查车次":"高德导航"}${icon("arrow")}</a>
         </div>`;
       {
+        const [from,to]=row.querySelectorAll(".return-pair span");
+        from.textContent=leg.from.name;
+        to.textContent=leg.to.name;
         const link=row.querySelector("a"),button=row.querySelector("button");
+        link.setAttribute("aria-label",leg.from.name+"到"+leg.to.name+"，"+(leg.train?"铁路12306查车次":"高德导航"));
         if (!leg.train) link.href=navigationLink(leg);
         button.onclick=()=>{setPlaying(false);preview.open(leg,button,link);};
       }
       box.append(row);
-      if (leg.to===route.target.arrival) resolveCentre(leg,route.target,row.querySelector("a"));
     });
     updateTicket();
   }
@@ -226,7 +188,7 @@ export function mountHomecoming(root,loadAMap) {
     if (percent.textContent!==value) percent.textContent=value;
     if (shown===index) return;
     shown=index;
-    now.textContent=arrived?"抵达"+route.target.name:route.stops[index].name+" → "+route.stops[index+1].name;
+    now.textContent=arrived?"抵达"+route.stops.at(-1).name:route.stops[index].name+" → "+route.stops[index+1].name;
     [...stops.children].forEach((b,i)=>{
       b.classList.toggle("passed",i<=index);
       if (i===index) b.setAttribute("aria-current","step");
@@ -255,20 +217,29 @@ export function mountHomecoming(root,loadAMap) {
     play.title=on?"暂停动画":"播放动画";
     play.setAttribute("aria-label",play.title);
   }
-  function select(key,mode) {
+  function select(key,mode,reverse=route?.reverse || false) {
     preview.close();
-    route=routeFor(key,mode);
+    route=routeFor(key,mode,places,reverse);
+    const ends=[places.start,places[key]];
+    if (reverse) ends.reverse();
+    root.querySelectorAll(".return-addresses strong").forEach((node,i)=>{
+      const place=ends[i];
+      node.textContent=place.city+place.name+(place.unit?" · "+place.unit:"");
+    });
+    stage.classList.toggle("return-reversed",reverse);
     shown=-1;
     selectors.forEach(button=>button.setAttribute("aria-pressed",button.dataset.target===key || button.dataset.mode===mode));
     const image=find(".return-stage img");
     const src="assets/home-"+key+".webp";
     if (image.getAttribute("src")!==src) image.src=src;
-    find(".return-to").textContent=route.target.city.slice(0,-1)+" · "+route.target.name;
+    find(".return-from").textContent=route.stops[0].name;
+    find(".return-to").textContent=route.stops.at(-1).name;
     stops.innerHTML=route.stops.map(s=>`<button aria-label="跳到${s.name}"><i></i>${s.name}</button>`).join("");
     route.stops.forEach((s,i)=>stops.children[i].onclick=()=>{setPlaying(false);render(s.at);});
     find(".return-subhead label").hidden=mode!=="rail";
     find(".return-note span").textContent=mode==="rail"?
       "动画仅示意行程，停靠站与车次以铁路 12306 为准。":"动画仅示意行程，实际路线与用时以高德为准。";
+    find(".return-note span").textContent+=" 点击地图或导航时仅使用地名，不传楼栋和房号。";
     makeLegs();
     render(0);
     setPlaying(!motion.matches && !document.body.classList.contains("motion-off") && !document.hidden);
@@ -277,6 +248,7 @@ export function mountHomecoming(root,loadAMap) {
     const key=button.dataset.target || route.key, mode=button.dataset.mode || route.mode;
     if (key!==route.key || mode!==route.mode) select(key,mode);
   });
+  find(".return-flip").onclick=()=>select(route.key,route.mode,!route.reverse);
   lens.onclick=()=>{
     windowView.hidden=!windowView.hidden;
     stage.classList.toggle("through-window",!windowView.hidden);
@@ -297,18 +269,14 @@ export function mountHomecoming(root,loadAMap) {
     else if (resume) setPlaying(true);
   },{signal:lifecycle.signal});
   const size=new ResizeObserver(()=>render(progress));
-  const panel=root.closest("#panel");
-  const observer=new MutationObserver(()=>{
-    if (!root.isConnected || panel.hidden) {
-      pause();
-      lifecycle.abort();
-      size.disconnect();
-      observer.disconnect();
-      preview.close();
-    }
-  });
   select("jiuhua","drive");
   size.observe(stage);
-  observer.observe(panel,{attributes:true,attributeFilter:["hidden"]});
-  observer.observe(root.parentNode,{childList:true});
+  return ()=>{
+    pause();
+    lifecycle.abort();
+    size.disconnect();
+    photo.onload=null;
+    preview.close();
+    root.replaceChildren();
+  };
 }

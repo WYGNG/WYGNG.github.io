@@ -1,7 +1,7 @@
 // A GitHub App installed only on the private repository issues user access tokens.
 const repo = "https://api.github.com/repos/WYGNG/WYGNG-private";
 const owner = 36793022;
-const books = ["home","records","journal","couple","reminders"];
+const books = ["home","records","journal","couple","reminders","homecoming"];
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const random = n => crypto.getRandomValues(new Uint8Array(n));
@@ -92,12 +92,13 @@ function hasMoments(items) {
   ));
 }
 function archivePath(book) {
+  if (book==="homecoming") return repo+"/contents/home/journey.enc";
   return repo+"/contents/"+(book==="rooms" ? "home/rooms.enc" : book+"/archive.enc");
 }
 async function loadBook(token,secret,book) {
   const path=archivePath(book);
   const file=await github(token,path+"?ref=main");
-  if(file.status===404) return ["couple","reminders","rooms"].includes(book) ? reply({},404) : {items:[],sha:null};
+  if(file.status===404) return ["couple","reminders","rooms","homecoming"].includes(book) ? reply({},404) : {items:[],sha:null};
   if(!file.ok) return reply({},502);
   const {sha,size,content}=await file.json();
   if(size>9*1024*1024 || !/^[a-f0-9]{40}$/.test(sha)) return reply({},422);
@@ -110,7 +111,7 @@ async function loadBook(token,secret,book) {
     encrypted=await blob.text();
   }
   if(book==="home" && encrypted.startsWith("pending1.")) return reply({pending:true},428);
-  const items = ["home","couple","reminders","rooms"].includes(book) && encrypted.startsWith("transfer1.")
+  const items = ["home","couple","reminders","rooms","homecoming"].includes(book) && encrypted.startsWith("transfer1.")
     ? await readImport(secret,encrypted,book)
     : await crypt(secret,book,encrypted,true);
   if(book==="couple" && !hasMoments(items)) return reply({},422);
@@ -204,7 +205,7 @@ async function handle(req,env) {
     const result=await loadBook(token,env.DATA_KEY,book);
     return result instanceof Response ? result : reply(result);
   }
-  if(book==="reminders" || req.method!=="PUT") return reply({},405);
+  if(book==="reminders" || book==="homecoming" || req.method!=="PUT") return reply({},405);
   if(!req.headers.get("Content-Type")?.startsWith("application/json")) return reply({},415);
   const limit=book==="rooms"?65536:6*1024*1024;
   if(Number(req.headers.get("Content-Length"))>limit) return reply({},413);

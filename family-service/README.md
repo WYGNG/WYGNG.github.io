@@ -60,3 +60,9 @@ GitHub 登录限本人数字账号 ID，私库协作者也不能登录。登录�
 两心记与家庭提醒共用 `family-calendar.js`。旧版固定记录中，左侧生日和两个纪念日按公历，右侧生日按农历。按北京时间换日，农历生日过非闰月，三十遇小月取最后一日。公历二月二十九日遇平年取二月末。母亲节为五月第二个星期日，父亲节为六月第三个星期日，七夕为农历七月初七。
 
 `lunar-years.js` 使用 [lunar-javascript 1.7.9](https://github.com/6tail/lunar-javascript) 计算 1900 至 2100 农历年各月长度。基准日是公历 1900 年 1 月 31 日。按 `LunarYear.fromYear(y).getMonthsInYear()` 的顺序记录，29 天为 S，30 天为 L，闰月改用小写。网站运行时无需访问第三方历法服务。在仓库根目录运行 `node --test tests/*.test.mjs family-service/*.test.mjs` 检查日期逻辑和登录权限。
+
+## 回家
+
+登录后点击书架上的「回家」，或从 `/auth/login?book=homecoming` 进入。只读接口 `GET /api/homecoming` 校验登录会话和私库状态，从私有仓库读取 `home/journey.enc`。该密文使用已有的导入公钥和独立的 `homecoming` 附加认证数据。退出、会话到期或离开该页时清空地点和预览。
+
+地点的 `city` 和 `name` 用于导航，`unit` 只作页内展示。保密页不加载第三方脚本。点击地图时，仅向独立来源的 `route-preview.html` 发送所选路段的地名或铁路站码。预览页和保密页相互校验消息来源，地址不进入预览页网址。高德和铁路链接在新窗口打开。

@@ -7,7 +7,7 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   const key=()=>Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
   const env={ORIGIN:origin,CLIENT_ID:"test",CLIENT_SECRET:"mock",SESSION_KEY:key(),DATA_KEY:key()};
   const sha="b".repeat(40);
-  let transport, relatives, rooms;
+  let transport, relatives, rooms, journey;
   let owner=0, privateRepo=true, file, tokenCalls=0, challenge;
   t.mock.method(globalThis,"fetch",async(url,options)=>{
     if(url.endsWith("/access_token")){
@@ -25,6 +25,10 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
         return Response.json({});
       }
       return Response.json({}, {status:transport?200:404});
+    }
+    if(url.includes("/contents/home/journey.enc")){
+      assert.ok(!options.method || options.method==="GET");
+      return journey ? Response.json({sha,content:journey,size:journey.length}) : Response.json({}, {status:404});
     }
     if(url.includes("/contents/home/rooms.enc")) {
       if(options.method==="PUT") {
@@ -124,6 +128,21 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
     if(corrupt) encrypted[20]^=1;
     return Buffer.from(["transfer1",point,transport.wrapped,encrypted.toString("base64")].join(".")).toString("base64");
   };
+  // The route archive is authenticated, read-only and bound to this view only.
+  assert.equal((await call("/auth/login?book=homecoming",cookie)).headers.get("location"),"/family.html#homecoming");
+  assert.equal((await call("/api/homecoming")).status,401);
+  assert.equal((await call("/api/homecoming",cookie)).status,404);
+  const locations={start:{name:"example",unit:"private-unit"}};
+  journey=pack("home",locations);
+  assert.equal((await call("/api/homecoming",cookie)).status,500);
+  journey=pack("homecoming",locations);
+  privateRepo=false;
+  assert.equal((await call("/api/homecoming",cookie)).status,403);
+  privateRepo=true;
+  const trip=await call("/api/homecoming",cookie);
+  assert.equal(trip.headers.get("Cache-Control"),"no-store");
+  assert.deepEqual(await trip.json(),{sha,items:locations});
+  for(const method of ["PUT","POST"]) assert.equal((await call("/api/homecoming",cookie,method,"{}")).status,405);
   // Use a synthetic plan. A successful save must not alter other rooms,
   // geometry, the original archive, or a different book.
   assert.equal((await call("/api/rooms",cookie)).status,404);

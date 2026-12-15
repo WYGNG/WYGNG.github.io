@@ -1,37 +1,41 @@
-// Public landmarks only. AMap's keyword search resolves the visitor centres.
-// Station references are GCJ-02 points, distinct from the scenic destinations.
-const zhangjiang = {name:"张江高科地铁站",city:"上海市",point:[121.58772,31.20183]};
+// Only public station coordinates live here. Home POIs arrive after sign-in.
 const hongqiao = {name:"上海虹桥站",city:"上海市",point:[121.320713,31.194014],code:"AOH"};
 
 export const destinations = {
   jiuhua:{
-    name:"九华山",region:"安徽",city:"池州市",
+    name:"青阳",region:"安徽",city:"池州市",
     station:{name:"九华山站",city:"池州市",point:[117.85658,30.595624],code:"JSU"},
-    arrival:{name:"九华山风景区游客服务中心",city:"池州市"},
-    drive:["湖州","宣城","青阳"], rail:["南京南","芜湖"]
+    drive:["湖州","宣城"], rail:["南京南","芜湖"]
   },
   wolong:{
-    name:"卧龙岗",region:"河南",city:"南阳市",
+    name:"南阳",region:"河南",city:"南阳市",
     station:{name:"南阳东站",city:"南阳市",point:[112.661691,32.950645],code:"NOF"},
-    arrival:{name:"卧龙岗文化园游客服务中心",city:"南阳市"},
     drive:["南京","合肥","信阳"], rail:["徐州东","郑州东"]
   }
 };
 
-export function routeFor(key,mode) {
+// Explicit projection keeps unit numbers out of legs, links and map messages.
+function poi({name,city}) {
+  if (!name || !city || typeof name!=="string" || typeof city!=="string") throw Error("地点不完整");
+  return {name,city};
+}
+
+export function routeFor(key,mode,places,reverse=false) {
   const target=destinations[key];
   const rail=mode==="rail";
-  // These positions divide the illustration into storytelling beats, not actual distances.
-  const labels=rail ? ["张江高科","上海虹桥",...target.rail,target.station.name,target.name]
-                    : ["张江高科",...target.drive,target.name];
-  const positions=rail ? [0,.16,.37,.62,.84,1] : [0,.25,.5,.75,1];
-  const stops=labels.map((name,i)=>({name,at:positions[i]}));
+  const from=poi(places[reverse?key:"start"]),to=poi(places[reverse?"start":key]);
+  const [depart,arrive]=reverse ? [target.station,hongqiao] : [hongqiao,target.station];
+  const labels=rail ? ["上海","上海虹桥",...target.rail,target.station.name,target.name]
+                    : ["上海",...target.drive,target.name];
+  if (reverse) labels.reverse();
+  // Animation beats are illustrative, independent of driving distance.
+  const stops=labels.map((name,i)=>({name,at:rail?[0,.16,.37,.62,.84,1][i]:i/(labels.length-1)}));
   const legs=rail ? [
-    {name:"去车站",from:zhangjiang,to:hongqiao,start:0},
-    {name:"乘高铁",from:hongqiao,to:target.station,start:1,train:true},
-    {name:"到站接驳",from:target.station,to:target.arrival,start:stops.length-2}
-  ] : [{name:"全程自驾",from:zhangjiang,to:target.arrival,start:0}];
-  return {key,mode,target,stops,legs};
+    {name:"去车站",from,to:depart,start:0},
+    {name:"乘高铁",from:depart,to:arrive,start:1,train:true},
+    {name:"到站接驳",from:arrive,to,start:stops.length-2}
+  ] : [{name:"全程自驾",from,to,start:0}];
+  return {key,mode,target,stops,legs,reverse};
 }
 
 export function journeyAt(route,progress) {

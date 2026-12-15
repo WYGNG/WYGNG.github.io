@@ -2,11 +2,12 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src https://wygng.github.io/route-preview.html; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>家庭小筑 · 山河入夢</title>
-  <link rel="stylesheet" href="family.css?v=15">
-  <script defer src="family.js?v=15"></script>
+  <link rel="stylesheet" href="family.css?v=16">
+  <link rel="stylesheet" href="homecoming.css?v=3">
+  <script defer src="family.js?v=16"></script>
 </head>
 <body>
 <main>
@@ -52,7 +53,14 @@
     <span>家人生辰 · 节日 · 纪念日</span>
     <span aria-hidden="true">→</span>
   </a>
+  <a href="#homecoming" id="homecomingLink" class="reminder-link" hidden>
+    <span class="date-seal" aria-hidden="true">归途</span>
+    <strong>回家</strong>
+    <span>自驾 · 高铁 · 车窗风景</span>
+    <span aria-hidden="true">→</span>
+  </a>
   </section>
+  <section id="homecoming" aria-label="回家" hidden></section>
   <section id="reminders" aria-label="家庭提醒" hidden></section>
   <section id="book" hidden>
     <div class="book-head">

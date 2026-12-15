@@ -67,7 +67,7 @@ export function carriage(canvas,refresh) {
     }
     c.setTransform(ratio,0,0,ratio,0,0);
     const trip=p*5000;
-    landscape(p,art,w,257);
+    landscape(route.reverse?1-p:p,art,w,257);
     const river=p>.18 && p<.43 || p>.71 && p<.82;
     box(0,253,w,147,river?gradient(253,115,"#96b5a2","#518e83","#246057"):
       gradient(253,88,"#abaf61","#dcb84f","#97a145"));
