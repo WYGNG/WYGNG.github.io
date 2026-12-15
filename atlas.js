@@ -42,7 +42,7 @@ async function read(name) {
   return response.json();
 }
 
-export async function mountAtlas(root, locate) {
+export async function mountAtlas(root, locate, initialCity) {
   const [records,shapes,provinces]=await Promise.all([
     read("travel-records"),read("city-shapes"),read("province-shapes")
   ]);
@@ -301,6 +301,7 @@ export async function mountAtlas(root, locate) {
     jump(explore);
   });
   renderTimeline(get(".atlas-timeline"),data,openCity);
+  if (data.cities.has(initialCity)) openCity(initialCity);
 }
 
 function renderGrowth(section,data,showYear) {

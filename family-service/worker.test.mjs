@@ -7,7 +7,7 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   const key=()=>Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
   const env={ORIGIN:origin,CLIENT_ID:"test",CLIENT_SECRET:"mock",SESSION_KEY:key(),DATA_KEY:key()};
   const sha="b".repeat(40);
-  let transport, relatives;
+  let transport, relatives, rooms;
   let owner=0, privateRepo=true, file, tokenCalls=0, challenge;
   t.mock.method(globalThis,"fetch",async(url,options)=>{
     if(url.endsWith("/access_token")){
@@ -25,6 +25,15 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
         return Response.json({});
       }
       return Response.json({}, {status:transport?200:404});
+    }
+    if(url.includes("/contents/home/rooms.enc")) {
+      if(options.method==="PUT") {
+        const update=JSON.parse(options.body);
+        assert.equal(update.sha,sha);
+        rooms=update.content;
+        return Response.json({content:{sha}});
+      }
+      return rooms ? Response.json({sha,content:rooms,size:rooms.length}):Response.json({}, {status:404});
     }
     if(url.includes("/contents/reminders/archive.enc")) {
       assert.ok(!options.method || options.method==="GET");
@@ -73,6 +82,8 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   assert.ok(!cookie.includes("mock-access-token"));
   assert.equal((await call("/api/home")).status,401);
   assert.equal((await call("/api/reminders")).status,401);
+  assert.equal((await call("/api/rooms")).status,401);
+  assert.equal((await call("/api/rooms","","PUT","{}")).status,401);
   assert.equal((await call("/api/reminders",cookie,"PUT","{}")).status,405);
   assert.equal((await call("/api/couple")).status,401);
   assert.equal((await call("/api/couple","","PUT","{}")).status,401);
@@ -82,6 +93,7 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   assert.equal((await call("/api/home",cookie)).status,403);
   assert.equal((await call("/api/couple",cookie)).status,403);
   assert.equal((await call("/api/reminders",cookie)).status,403);
+  assert.equal((await call("/api/rooms",cookie)).status,403);
   privateRepo=true;
   const items=[{title:"sample",day:"2026-02-01",body:"private test text",category:"装修",image:""}];
   const payload=JSON.stringify({items,sha:null});
@@ -112,6 +124,30 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
     if(corrupt) encrypted[20]^=1;
     return Buffer.from(["transfer1",point,transport.wrapped,encrypted.toString("base64")].join(".")).toString("base64");
   };
+  // Use a synthetic plan. A successful save must not alter other rooms,
+  // geometry, the original archive, or a different book.
+  assert.equal((await call("/api/rooms",cookie)).status,404);
+  const source={rooms:[{id:"test",points:"0,0 40,0 40,40"},{id:"other",status:"待确认"}]};
+  rooms=pack("home",source);
+  assert.equal((await call("/api/rooms",cookie)).status,500);
+  rooms=pack("rooms",source);
+  const board=await call("/api/rooms",cookie);
+  assert.equal(board.headers.get("Cache-Control"),"no-store");
+  assert.deepEqual(await board.json(),{sha,items:source});
+  const changes={plan:"sample room proposal",dimensions:"size",spent:311,budget:null,status:"已规划"};
+  const patch={sha,id:"test",changes:{...changes,points:"replaced"}};
+  const put=async input=>(await call("/api/rooms",cookie,"PUT",JSON.stringify(input))).status;
+  assert.equal(await put({...patch,sha:"c".repeat(40)}),409);
+  assert.equal(await put({...patch,id:"unknown"}),404);
+  assert.equal(await put({...patch,changes:{...changes,spent:-5}}),400);
+  assert.equal(await put({...patch,changes:{...changes,plan:"a".repeat(4001)}}),400);
+  assert.equal(await put({...patch,changes:{...changes,status:"other"}}),400);
+  const original=file;
+  assert.equal(await put(patch),200);
+  assert.equal(file,original);
+  assert.ok(!Buffer.from(rooms,"base64").toString().includes(changes.plan));
+  Object.assign(source.rooms[0],changes);
+  assert.deepEqual(await (await call("/api/rooms",cookie)).json(),{sha,items:source});
   file=pack("home",items);
   assert.deepEqual(await (await call("/api/home",cookie)).json(),{items,sha});
   assert.equal((await call("/api/couple",cookie)).status,500);
