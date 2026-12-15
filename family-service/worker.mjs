@@ -1,0 +1,138 @@
+// A GitHub App installed only on the private repository issues user access tokens.
+const repo = "https://api.github.com/repos/WYGNG/WYGNG-private";
+const owner = 36793022;
+const books = ["home","records","journal"];
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const random = n => crypto.getRandomValues(new Uint8Array(n));
+function base64(bytes) {
+  let s="";
+  for(let i=0;i<bytes.length;i+=8192) s+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(s);
+}
+const unbase = s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const url64 = b=>base64(b).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+async function crypt(secret, purpose, value, decrypt=false) {
+  const key = await crypto.subtle.importKey("raw",unbase(secret),"AES-GCM",false,["encrypt","decrypt"]);
+  const bytes = decrypt ? unbase(value) : encoder.encode(JSON.stringify(value));
+  const iv = decrypt ? bytes.slice(0,12) : random(12);
+  const params = {name:"AES-GCM",iv,additionalData:encoder.encode(purpose)};
+  if(decrypt) return JSON.parse(decoder.decode(await crypto.subtle.decrypt(params,key,bytes.subarray(12))));
+  const cipher = await crypto.subtle.encrypt(params,key,bytes);
+  const result = new Uint8Array(12+cipher.byteLength);
+  result.set(iv);result.set(new Uint8Array(cipher),12);
+  return base64(result);
+}
+function cookie(name,value,seconds) {
+  return "__Host-"+name+"="+value+"; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age="+seconds;
+}
+function getCookie(req,name) {
+  const prefix="__Host-"+name+"=";
+  return req.headers.get("Cookie")?.split(/;\s*/).find(s=>s.startsWith(prefix))?.slice(prefix.length);
+}
+const headers = {"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY"};
+const reply = (data,status=200)=>Response.json(data,{status,headers});
+function redirect(location,...cookies) {
+  const res = new Response(null,{status:303,headers:{...headers,location}});
+  for(const c of cookies) res.headers.append("Set-Cookie",c);
+  return res;
+}
+async function github(token,url,options={}) {
+  return fetch(url,{redirect:"error",...options,headers:{
+    Authorization:"Bearer "+token,"User-Agent":"yugang-family",
+    Accept:"application/vnd.github+json","Content-Type":"application/json",...options.headers
+  }});
+}
+async function readSession(req,env,name) {
+  try {
+    const value = await crypt(env.SESSION_KEY,name,getCookie(req,name),true);
+    return value.expires>Date.now() ? value : null;
+  } catch { return null; }
+}
+async function handle(req,env) {
+  const {pathname,origin,searchParams}=new URL(req.url);
+  if(origin!==env.ORIGIN) return reply({},403);
+  if(pathname==="/") return redirect("/family.html");
+  if(!pathname.startsWith("/api/")&&!pathname.startsWith("/auth/")) {
+    const asset = await env.ASSETS.fetch(req);
+    const res = new Response(asset.body,asset);
+    res.headers.set("X-Frame-Options","DENY");
+    res.headers.set("Referrer-Policy","no-referrer");
+    return res;
+  }
+  if(!["GET","POST","PUT"].includes(req.method)) return reply({},405);
+  if(req.method!=="GET" && req.headers.get("Origin")!==origin) return reply({},403);
+  const callback = origin+"/auth/callback";
+  if(pathname==="/auth/login" && req.method==="GET") {
+    const state=url64(random(32)),verifier=url64(random(32));
+    const book=books.includes(searchParams.get("book"))?searchParams.get("book"):"shelf";
+    const value=await crypt(env.SESSION_KEY,"flow",{state,verifier,book,expires:Date.now()+600000});
+    const params=new URLSearchParams({client_id:env.CLIENT_ID,redirect_uri:callback,state,
+      code_challenge:url64(new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(verifier)))),
+      code_challenge_method:"S256"});
+    return redirect("https://github.com/login/oauth/authorize?"+params,cookie("flow",value,600));
+  }
+  if(pathname==="/auth/callback" && req.method==="GET") {
+    const flow=await readSession(req,env,"flow");
+    const code=searchParams.get("code");
+    if(!flow || flow.state!==searchParams.get("state") || !code) return reply({error:"登录请求无效，请返回页面重试。"},403);
+    const exchange=await fetch("https://github.com/login/oauth/access_token",{
+      method:"POST",redirect:"error",headers:{Accept:"application/json","Content-Type":"application/json"},
+      body:JSON.stringify({client_id:env.CLIENT_ID,client_secret:env.CLIENT_SECRET,code,code_verifier:flow.verifier,redirect_uri:callback})
+    });
+    if(!exchange.ok) return reply({},403);
+    const token=(await exchange.json()).access_token;
+    if(!token) return reply({error:"登录失败"},403);
+    const me=await github(token,"https://api.github.com/user");
+    if(!me.ok || (await me.json()).id!==owner) return reply({error:"此账号无权访问。"},403);
+    const session=await crypt(env.SESSION_KEY,"session",{token,expires:Date.now()+1800000});
+    return redirect("/family.html#"+flow.book,cookie("session",session,1800),cookie("flow","",0));
+  }
+  if(pathname==="/api/logout" && req.method==="POST")
+    return new Response("{}",{headers:{...headers,"Set-Cookie":cookie("session","",0)}});
+  const book=pathname.slice(5);
+  if(pathname!=="/api/"+book || !books.includes(book)) return reply({},404);
+  const session=await readSession(req,env,"session");
+  if(!session) return reply({},401);
+  const token=session.token;
+  const info=await github(token,repo);
+  if(!info.ok || (await info.json()).private!==true) return reply({},403);
+  const path=repo+"/contents/"+book+"/archive.enc";
+  if(req.method==="GET") {
+    const file=await github(token,path+"?ref=main");
+    if(file.status===404) return reply({items:[],sha:null});
+    if(!file.ok) return reply({},502);
+    const {sha,size,content}=await file.json();
+    if(size>9*1024*1024 || !/^[a-f0-9]{40}$/.test(sha)) return reply({},422);
+    // GitHub omits inline content above 1 MB. Fetch the same immutable blob.
+    let encrypted;
+    if(content) encrypted=decoder.decode(unbase(content));
+    else {
+      const blob=await github(token,repo+"/git/blobs/"+sha,{headers:{Accept:"application/vnd.github.raw+json"}});
+      if(!blob.ok) return reply({},502);
+      encrypted=await blob.text();
+    }
+    return reply({sha,items:await crypt(env.DATA_KEY,book,encrypted,true)});
+  }
+  if(req.method!=="PUT") return reply({},405);
+  if(!req.headers.get("Content-Type")?.startsWith("application/json")) return reply({},415);
+  const limit=6*1024*1024;
+  if(Number(req.headers.get("Content-Length"))>limit) return reply({},413);
+  const bytes=await req.arrayBuffer();
+  if(bytes.byteLength>limit) return reply({},413);
+  const {items,sha}=JSON.parse(decoder.decode(bytes));
+  if(!Array.isArray(items) || !items.every(row=>row &&
+      ["title","day","body","category","image"].every(k=>typeof row[k]==="string") &&
+      (!row.image || /^data:image\/(jpeg|png|webp);base64,/.test(row.image))) ||
+      !(sha===null || typeof sha==="string" && /^[a-f0-9]{40}$/.test(sha))) return reply({},400);
+  const encrypted=await crypt(env.DATA_KEY,book,items);
+  const saved=await github(token,path,{method:"PUT",body:JSON.stringify({
+    message:"更新加密卷册",branch:"main",sha:sha||undefined,content:base64(encoder.encode(encrypted))
+  })});
+  if(!saved.ok) return reply({},[409,422].includes(saved.status)?409:502);
+  return reply({sha:(await saved.json()).content.sha});
+}
+export default {async fetch(request,env) {
+  try { return await handle(request,env); }
+  catch { return reply({error:"服务暂时不可用"},500); }
+}};

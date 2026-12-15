@@ -1,0 +1,11 @@
+import {mkdir, readFile, writeFile, copyFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+process.chdir(fileURLToPath(new URL('.',import.meta.url)));
+await mkdir('site/assets/chapters',{recursive:true});
+for(const file of ['family.css','assets/summer.webp', ...['01','06','08'].map(id=>'assets/chapters/chapter-'+id+'.webp')])
+  await copyFile('../'+file,'site/'+file);
+const html=await readFile('../family.html','utf8');
+await writeFile('site/family.html',html.replace('href="./"','href="https://wygng.github.io/family.html"'));
+const js=await readFile('../family.js','utf8');
+if(!js.includes('const cloud = false;')) throw Error('Cloud mode marker missing');
+await writeFile('site/family.js',js.replace('const cloud = false;','const cloud = true;'));

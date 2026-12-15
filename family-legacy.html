@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>家庭小筑 · 山河入夢</title>
+  <link rel="stylesheet" href="family.css?v=9">
+  <script defer src="family-legacy.js"></script>
+</head>
+<body>
+<main>
+  <a href="family.html">‹　返回家庭小筑</a>
+  <h1>旧档案恢复</h1>
+  <details id="local">
+    <summary>本机加密档案</summary>
+    <p id="message" role="status">正在读取本机档案…</p>
+    <form id="restore" hidden>
+      <p>本机档案独立保存在浏览器中，不会同步到 GitHub。请使用创建档案时的密码。</p>
+      <label id="pick">导入加密备份<input type="file" accept=".shj" id="backup"></label>
+      <label>原档案密码<input id="archivePass" type="password" required autocomplete="off"></label>
+      <button type="submit">打开本机档案</button>
+    </form>
+  <section id="desk" hidden>
+    <div class="bar">
+      <button id="lock">锁定</button>
+      <button id="export">导出已保存的加密备份</button>
+    </div>
+    <p>仅本机保存 · 离开页面或闲置 5 分钟后自动锁定。请先保存修改。</p>
+    <label>住宅名称<input id="title" placeholder="输入住宅或方案名称" maxlength="80" autocomplete="off"></label>
+    <h2>户型与布局</h2>
+    <div id="plans"></div>
+    <label>添加图纸（PNG、JPEG 或 WebP，合计最多 20 MB）
+      <input id="files" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+    </label>
+    <label>布局笔记<textarea id="notes" rows="6" placeholder="记录各房间尺寸、家具摆放、动线与改造想法…" autocomplete="off" spellcheck="false"></textarea></label>
+    <button id="save">加密保存</button>
+  </section>
+  </details>
+</main>
+</body>
+</html>
