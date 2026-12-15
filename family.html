@@ -5,43 +5,56 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>家庭小筑 · 山河入夢</title>
-  <link rel="stylesheet" href="family.css?v=7">
-  <script defer src="family.js?v=4"></script>
+  <link rel="stylesheet" href="family.css?v=8">
+  <script defer src="family.js?v=5"></script>
 </head>
 <body>
 <main>
-  <a href="./">‹ 返回山河</a>
-  <h1>家庭小筑 <span>家</span></h1>
+  <header>
+    <a href="./">‹　返回山河</a>
+    <a class="login" href="https://github.com/login?return_to=%2FWYGNG%2FWYGNG-private%2Fblob%2Fmain%2FREADME.md" target="_blank" rel="noopener noreferrer">GitHub 登录 ↗</a>
+  </header>
+  <div class="intro">
+    <small>山河入夢 · 语港</small>
+    <h1>家庭小筑<span aria-hidden="true">家</span></h1>
+    <p>一屋藏四季，灯火记流年</p>
+  </div>
   <nav aria-label="私人档案">
-    <a class="private-home" href="https://github.com/login?return_to=%2FWYGNG%2FWYGNG-private" target="_blank" rel="noopener noreferrer">使用 GitHub 登录 ↗</a>
-    <a class="direct-access" href="https://github.com/WYGNG/WYGNG-private" target="_blank" rel="noopener noreferrer">已登录？直接打开私人档案 ↗</a>
-    <p>登录和权限验证均由 GitHub 完成。仅获授权的账号可查看档案。若看到 404，请检查登录账号和仓库权限。</p>
+    <a class="volume" href="https://github.com/WYGNG/WYGNG-private/tree/main/home" target="_blank" rel="noopener noreferrer">
+      <img src="assets/chapters/chapter-01.webp" alt="">
+      <small>卷壹</small>
+      <strong>家庭住宅</strong>
+      <span>户型 · 家具 · 装修</span>
+    </a>
+    <a class="volume" href="https://github.com/WYGNG/WYGNG-private/tree/main/records" target="_blank" rel="noopener noreferrer">
+      <img src="assets/chapters/chapter-08.webp" alt="">
+      <small>卷贰</small>
+      <strong>人生档案</strong>
+      <span>岁月 · 经历 · 纪念</span>
+    </a>
+    <a class="volume" href="https://github.com/WYGNG/WYGNG-private/tree/main/journal" target="_blank" rel="noopener noreferrer">
+      <img src="assets/chapters/chapter-06.webp" alt="">
+      <small>卷叁</small>
+      <strong>私人日记</strong>
+      <span>随笔 · 心事 · 日常</span>
+    </a>
   </nav>
-  <p id="message" role="status">正在读取本机档案…</p>
-  <form id="gate" hidden>
-    <details>
-      <summary>打开本机加密档案</summary>
-      <p>以下档案只保存在此浏览器，不会自动同步到 GitHub。</p>
-      <strong>哪两个质数相乘得到这个数？</strong>
-      <code id="product">59276451295448180832036886573364145026216388582757193686611081304346007596574762632545081032801670416279601654215775596030758179743153874540886544283962075338140389916120310401797347871393789011053219</code>
-      <p>每个质数 100 位，顺序不限。可在任一栏粘贴两行数字。</p>
-      <label>第一枚质数<input id="first" type="password" inputmode="numeric" maxlength="100" required autocomplete="off"></label>
-      <label>第二枚质数<input id="second" type="password" inputmode="numeric" maxlength="100" required autocomplete="off"></label>
-      <label>或选择本机密钥文件<input type="file" id="factors" accept=".txt"></label>
-      <button id="enter" type="submit">进入</button>
-    </details>
-  </form>
-  <form id="restore" hidden>
-    <p>首次绑定此浏览器需验证档案密码。只在私人设备上绑定，之后回答问题即可进入。</p>
-    <label id="pick">选择加密备份<input type="file" accept=".shj" id="backup"></label>
-    <label>原档案密码<input id="archivePass" type="password" required autocomplete="current-password"></label>
-    <button type="submit">验证并绑定</button>
-    <button type="button" id="cancel">取消</button>
-  </form>
+  <div class="access">
+    <a href="https://github.com/WYGNG/WYGNG-private/blob/main/README.md" target="_blank" rel="noopener noreferrer">查看档案总目录　↗</a>
+    <p>仅获授权的 GitHub 账号可查看。若出现 404，请先登录或检查权限。</p>
+  </div>
+  <details id="local">
+    <summary>本机加密档案</summary>
+    <p id="message" role="status">正在读取本机档案…</p>
+    <form id="restore" hidden>
+      <p>本机档案独立保存在浏览器中，不会同步到 GitHub。请使用创建档案时的密码。</p>
+      <label id="pick">导入加密备份<input type="file" accept=".shj" id="backup"></label>
+      <label>原档案密码<input id="archivePass" type="password" required autocomplete="off"></label>
+      <button type="submit">打开本机档案</button>
+    </form>
   <section id="desk" hidden>
     <div class="bar">
       <button id="lock">锁定</button>
-      <button id="forget">解除本机绑定</button>
       <button id="export">导出已保存的加密备份</button>
     </div>
     <p>仅本机保存 · 离开页面或闲置 5 分钟后自动锁定。请先保存修改。</p>
@@ -54,6 +67,7 @@
     <label>布局笔记<textarea id="notes" rows="6" placeholder="记录各房间尺寸、家具摆放、动线与改造想法…" autocomplete="off" spellcheck="false"></textarea></label>
     <button id="save">加密保存</button>
   </section>
+  </details>
 </main>
 </body>
 </html>
