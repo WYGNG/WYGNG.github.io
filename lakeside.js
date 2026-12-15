@@ -30,7 +30,12 @@ function paintLakeside(layer, season) {
     </svg>
     <svg class="flock" viewBox="-24 -15 145 60" fill="#202721">${birds}</svg>
     <svg class="ferry" viewBox="-20 -44 185 72">
+      <g transform="translate(5 6)" stroke="#fff5c8" stroke-width="1" fill="none">
+        <ellipse class="wake" rx="18" ry="3"/>
+        <ellipse class="wake" rx="18" ry="3" style="animation-delay:-1.7s"/>
+      </g>
       <use href="assets/lakeside.svg#skiff"/>
       <use href="assets/lakeside.svg#skiff" transform="translate(4 4) scale(1 -.53)" opacity=".32"/>
     </svg>`;
+  if (typeof animateLandscape==="function") animateLandscape(layer,season);
 }
