@@ -63,3 +63,27 @@
   .ink-meta{font-size:11px}
 }
 @media(max-width:360px){.ink-years span{display:none}.ink-copy{gap:8px}.ink-links{gap:5px}.ink-copy h3{font-size:16px}}
+
+.life-actions { display:inline-flex; gap:10px; margin-left:18px; vertical-align:middle; align-items:center; flex-wrap:wrap; justify-content:center }
+.life-actions .open-ink { margin:0 }
+.private-albums {
+  display:inline-flex; align-items:center; gap:8px; font:16px KaiTi,serif; letter-spacing:.035em;
+  padding:8px 13px; color:#ffebbf; background:#18463e; border:3px double #c7ac70;
+  border-radius:6px; text-decoration:none; white-space:nowrap;
+}
+.private-albums::before {
+  content:""; display:block; width:15px; height:16px; background:currentColor;
+  clip-path:polygon(20% 40%,20% 20%,28% 7%,50% 0,72% 7%,80% 20%,80% 40%,68% 40%,68% 23%,60% 14%,40% 14%,32% 23%,32% 40%,94% 40%,94% 100%,6% 100%,6% 40%);
+}
+.private-albums:hover,.private-albums:focus-visible { background:#205e50; outline:2px solid #bf9049 }
+@media(max-width:760px) {
+  .life-actions { display:flex; margin:12px auto 0; gap:5px }
+  .life-actions a { padding:9px 6px; font-size:14px; letter-spacing:0; justify-content:center }
+}
+@media(max-width:380px) {
+  .life-actions a { font-size:13px; padding-inline:5px }
+  .private-albums { gap:4px }
+}
+@media(max-width:355px) {
+  .life-actions a { width:178px }
+}

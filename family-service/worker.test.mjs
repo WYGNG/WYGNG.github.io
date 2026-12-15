@@ -9,6 +9,7 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   const sha="b".repeat(40);
   let transport, relatives, rooms, journey, shares;
   let shareCalls=0;
+  const albumFiles=new Map();
   let owner=0, privateRepo=true, file, tokenCalls=0, challenge;
   t.mock.method(globalThis,"fetch",async(url,options)=>{
     if (url.startsWith("https://restapi.amap.com/")) {
@@ -33,6 +34,22 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
     }
     if(url.endsWith("/user")) return Response.json({id:owner});
     if(url.endsWith("/WYGNG-private")) return Response.json({private:privateRepo});
+    if (url.includes("/contents/albums/")) {
+      const path=new URL(url).pathname.split("/contents/")[1];
+      if (path==="albums/photos") {
+        const dirs=[...albumFiles.keys()].filter(p=>p.startsWith("albums/photos/"));
+        return dirs.length ? Response.json(dirs.map(p=>({type:"dir",name:p.split("/")[2]}))) : Response.json({}, {status:404});
+      }
+      if (options.method==="PUT" || options.method==="DELETE") {
+        const update=JSON.parse(options.body);
+        if (update.sha!==(albumFiles.has(path)?sha:undefined)) return Response.json({}, {status:409});
+        if (options.method==="DELETE") albumFiles.delete(path);
+        else albumFiles.set(path,update.content);
+        return Response.json({content:{sha}});
+      }
+      const content=albumFiles.get(path);
+      return content ? Response.json({sha,size:content.length,content}) : Response.json({}, {status:404});
+    }
     if(url.includes("/contents/home/import.pub")){
       if(options.method==="PUT"){
         transport=JSON.parse(Buffer.from(JSON.parse(options.body).content,"base64").toString());
@@ -148,6 +165,65 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
     if(corrupt) encrypted[20]^=1;
     return Buffer.from(["transfer1",point,transport.wrapped,encrypted.toString("base64")].join(".")).toString("base64");
   };
+  await t.test("Owner-only album index, authenticated import, revisions and separate encrypted photos",async()=>{
+    const index="/api/albums",photos=index+"/L0001/photos",indexPath="albums/archive.enc";
+    assert.equal((await call("/auth/login?book=albums",cookie)).headers.get("location"),"/family.html#albums");
+    for (const path of [index,photos]) {
+      assert.equal((await call(path)).status,401);
+      assert.equal((await call(path,"","PUT","{}")).status,401);
+      assert.equal((await call(path,cookie,"PUT","{}","https://elsewhere.test")).status,403);
+      privateRepo=false;
+      assert.equal((await call(path,cookie)).status,403);
+      assert.equal((await call(path,cookie,"PUT","{}")).status,403);
+      privateRepo=true;
+      assert.equal((await call(path,cookie,"POST")).status,405);
+    }
+    assert.equal((await call("/api/albums/other/photos",cookie)).status,404);
+    assert.equal((await call("/api/albums/photos/L0001",cookie)).status,404);
+    assert.equal((await call(index,cookie)).status,404);
+    const fields={title:"example folder",day:"2003",category:"sample",tags:"example",note:""};
+    const doc={entries:[{id:"L0001",...fields}],stories:[{title:"theme",body:"demo",ids:["L0001"]}]};
+    albumFiles.set(indexPath,pack("home",doc));
+    assert.equal((await call(index,cookie)).status,500);
+    albumFiles.set(indexPath,pack("albums",{...doc,preface:"never send to client"}));
+    const read=await call(index,cookie);
+    assert.equal(read.headers.get("Cache-Control"),"no-store");
+    assert.deepEqual(await read.json(),{sha,items:doc,illustrated:[]});
+    const put=(path,update)=>call(path,cookie,"PUT",JSON.stringify(update));
+    const change={sha,id:"L0001",changes:{...fields,title:"revised title",note:"private example"}};
+    assert.equal((await put(index,{...change,sha:"c".repeat(40)})).status,409);
+    assert.equal((await put(index,{...change,changes:{...fields,id:"L0002"}})).status,400);
+    assert.equal((await put(index,{...change,changes:{...fields,note:"x".repeat(65536)}})).status,413);
+    assert.deepEqual(await (await put(index,change)).json(),{sha,id:"L0001"});
+    assert.deepEqual(await (await put(index,{...change,id:null})).json(),{sha,id:"L0002"});
+    const saved=(await (await call(index,cookie)).json()).items;
+    assert.equal(saved.entries[0].folder,fields.title);
+    assert.equal(saved.entries[0].note,change.changes.note);
+    assert.deepEqual(saved.stories,doc.stories);
+    const encrypted=albumFiles.get(indexPath);
+    assert.ok(!Buffer.from(encrypted,"base64").toString().includes(change.changes.note));
+    const photo={sha:null,items:["data:image/jpeg;base64,/9j/2Q=="]};
+    assert.deepEqual(await (await call(photos,cookie)).json(),{items:[],sha:null});
+    assert.equal((await put(index+"/L0099/photos",photo)).status,404);
+    assert.equal((await put(photos,{...photo,items:["data:text/html;base64,AA=="]})).status,400);
+    assert.equal((await put(photos,{...photo,items:Array(13).fill(photo.items[0])})).status,400);
+    assert.equal((await put(photos,{...photo,items:[]})).status,400);
+    assert.deepEqual(await (await put(photos,photo)).json(),{sha,id:"L0001"});
+    assert.equal((await put(photos,photo)).status,409);
+    assert.equal((await put(photos,{...photo,sha:"c".repeat(40)})).status,409);
+    const result=await call(photos,cookie);
+    assert.equal(result.headers.get("Cache-Control"),"no-store");
+    assert.deepEqual(await result.json(),{...photo,sha});
+    assert.deepEqual((await (await call(index,cookie)).json()).illustrated,["L0001"]);
+    const bundle=albumFiles.get("albums/photos/L0001/archive.enc");
+    assert.ok(!Buffer.from(bundle,"base64").toString().includes(photo.items[0]));
+    albumFiles.set("albums/photos/L0002/archive.enc",bundle);
+    assert.equal((await call(index+"/L0002/photos",cookie)).status,500);
+    albumFiles.delete("albums/photos/L0002/archive.enc");
+    assert.deepEqual(await (await put(photos,{sha,items:[]})).json(),{sha:null,id:"L0001"});
+    assert.deepEqual((await (await call(index,cookie)).json()).illustrated,[]);
+    assert.equal(albumFiles.get(indexPath),encrypted);
+  });
   // The route archive is authenticated, read-only and bound to this view only.
   assert.equal((await call("/auth/login?book=homecoming",cookie)).headers.get("location"),"/family.html#homecoming");
   assert.equal((await call("/api/homecoming")).status,401);
