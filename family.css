@@ -140,23 +140,40 @@ select{display:block;width:100%;background:#fffaf0;color:inherit;font:inherit;pa
 /* Two Hearts · the miniature theatre shares the diary's paper and border. */
 .sparring { margin-top:24px }
 .stage-heading { display:flex; align-items:center; gap:8px; margin:0 0 10px }
-.stage-heading h3 { display:flex; align-items:center; gap:12px; font:600 21px KaiTi,serif; letter-spacing:.12em; margin:0 4px 0 0; flex:1 }
-.stage-heading h3::after { content:""; height:1px; flex:1; background:#ceb78a }
+.sparring [hidden] { display:none }
+.stage-modes { display:flex; gap:6px; margin-right:auto }
 .sparring button { min-height:36px; border:1px solid #cdb482; background:#fffaf0; color:#24584c; padding:4px 12px; font-size:14px }
 .sparring button:hover { background:#f2e5c7 }
 .sparring button:focus-visible { outline:3px solid #176558; outline-offset:2px }
+.stage-modes button { font:600 18px/1.4 KaiTi,serif; letter-spacing:.06em; background:transparent; border-color:transparent }
+.stage-modes [aria-pressed=true] { background:#184e45; color:#ffedbf; border:3px double #d3ae6f; padding-block:2px }
 .stage-frame { position:relative; overflow:hidden; border:2px solid #b58c50; border-radius:9px; background:#193c3d }
 .stage-frame::after { content:""; position:absolute; inset:4px; border:1px solid #f8d29292; border-radius:5px; pointer-events:none }
 .stage-frame canvas { display:block; width:100%; height:auto; aspect-ratio:960/430 }
+.sparring[data-story=true] canvas { aspect-ratio:960/526 }
+.stage-line { display:flex; align-items:center; justify-content:center; gap:14px; min-height:62px; padding-top:6px;
+  font:600 19px/1.6 KaiTi,"Noto Serif CJK SC",serif; color:#233d37; overflow-wrap:anywhere }
+.stage-line b { flex:none; background:#23584f; border:3px double #dfc189; border-radius:5px;
+  color:#fff0c9; font:16px/1.4 KaiTi,serif; padding:2px 8px; letter-spacing:.07em }
+.stage-line .rabbit { background:#9a4133 }
+.stage-story input { padding:0; margin:0; height:22px; cursor:pointer; accent-color:#974637; background:transparent; border:0 }
 .stage-scenes { display:flex; gap:9px; margin-top:10px }
 .stage-scenes button { flex:1; padding:6px 0; font-size:16px; letter-spacing:.13em }
 .stage-scenes [aria-pressed=true] { color:#ffefd1; border:3px double #d7ab61; padding-block:4px; background:#933f32 }
 @media(max-width:560px){
   .stage-frame canvas { aspect-ratio:730/430 }
-  .stage-heading h3 { font-size:19px; gap:6px; letter-spacing:.06em }
-  .stage-heading { gap:6px }
-  .stage-scenes { gap:6px }
-  .stage-scenes button { padding-inline:3px; font-size:15px; letter-spacing:.05em }
+  .sparring[data-story=true] canvas { aspect-ratio:760/526 }
+  .stage-heading,.stage-modes,.stage-scenes { gap:4px }
+  .stage-heading button { padding-inline:6px }
+  .stage-modes button { padding-inline:5px; font-size:15px; letter-spacing:0 }
+  .stage-line { justify-content:flex-start; gap:9px; min-height:65px; font-size:16px }
+  .stage-line b { padding:1px 5px; font-size:14px }
+  .stage-scenes button { padding-inline:1px; font-size:14px; letter-spacing:0 }
+  .stage-story .stage-scenes button:nth-child(n+3) { flex:1.38 }
+}
+@media(max-width:365px){
+  .stage-heading button { padding-inline:4px; font-size:14px }
+  .stage-line { min-height:80px; font-size:15px }
 }
 
 /* 家庭提醒 */

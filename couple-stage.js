@@ -1,55 +1,7 @@
-// An original miniature theatre. The stage receives only its DOM container.
-const width=960, height=430, floor=364;
+// A single canvas and clock for both stories. The optional name is used only in the caption.
+import {width,height,floor,ink,gold,tau,clamp,smooth,mix,brush,star,flower,costumes,limb} from "./couple-art.js";
+import {storyHeight,chapters,duration as storyLength,caption,paintProposal} from "./couple-proposal.js";
 const {sin,cos,PI}=Math;
-const tau=2*PI;
-const ink="#402933", gold="#f8cc77";
-const clamp=n=>Math.min(1,Math.max(0,n));
-const smooth=v=>clamp(v)**2*(3-2*clamp(v));
-const mix=(a,b,p)=>a+(b-a)*p;
-
-function brush(c) {
-  c.lineJoin=c.lineCap="round";
-  function paint(path,fill,stroke,size=3) {
-    if (fill) { c.fillStyle=fill; c.fill(path); }
-    if (stroke) { c.strokeStyle=stroke; c.lineWidth=size; c.stroke(path); }
-  }
-  function draw(d,...style) { paint(new Path2D(d),...style); }
-  function oval(x,y,w,h,fill,stroke,size,rotation=0) {
-    const path=new Path2D();
-    path.ellipse(x,y,w,h,rotation,0,tau);
-    paint(path,fill,stroke,size);
-  }
-  function shade(y1,y2,...colors) {
-    const g=c.createLinearGradient(0,y1,0,y2);
-    colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color));
-    return g;
-  }
-  function move(x,y,a=0,sx=1,sy=sx) {
-    c.save();
-    c.translate(x,y);
-    c.rotate(a);
-    c.scale(sx,sy);
-  }
-  return {c,draw,oval,shade,move,back:()=>c.restore()};
-}
-
-function star(p,x,y,r,color) {
-  p.move(x,y,0,r/10);
-  p.draw("M0-14Q1-1 10 0Q1 2 0 14Q-2 2-10 0Q-1-1 0-14",color);
-  p.back();
-}
-
-function flower(p,x,y,r,angle) {
-  const {c,move,oval,back}=p;
-  move(x,y,angle,r/12);
-  for (let i=0;i<5;i++) {
-    oval(0,-6,4.9,6,"#ffe5d2","#e88078",.9);
-    oval(0,-4,1.8,3,"#ed9586");
-    c.rotate(tau/5);
-  }
-  oval(0,0,2.7,2.7,"#ffc95f","#a74d38",.8);
-  back();
-}
 
 // The landscape is painted once at display resolution, independently of the actors.
 function garden(p) {
@@ -143,11 +95,6 @@ function garden(p) {
   }
 }
 
-const costumes=[
-  {fur:["#beb8ae","#999293","#7e757a"],cloth:["#55bcb1","#157d79","#135054"],sash:"#116965",edge:"#81dfc0"},
-  {fur:["#fffef4","#fff0d6","#e6bea5"],cloth:["#fc9473","#d64e49","#972e3b"],sash:"#bd3643",edge:"#ffb48b"}
-];
-
 function face(p,rabbit,s,t) {
   const {draw,oval,shade,move,back}=p;
   const {fur}=costumes[+rabbit];
@@ -211,23 +158,6 @@ function pillow(p) {
   draw("M-43-30Q0-38 44-30Q54-3 44 31Q0 38-43 30Q-50 1-43-30Z",null,"#db9d71",2);
   oval(0,0,22,22,null,"#e2ba82",1.6);
   flower(p,0,0,15,.3);
-}
-
-// A curved sleeve or trouser and its moving cuff. The paw stays round as it turns.
-function limb(p,outfit,x,y,tx,ty,bend,foot=false) {
-  const {draw,oval,shade,move,back}=p;
-  const len=Math.hypot(tx-x,ty-y), w=foot?15:16;
-  move(x,y,Math.atan2(ty-y,tx-x));
-  const line='M0 0Q'+(len*.53)+' '+bend+' '+len+' 0';
-  draw(line,null,ink,2*w+7);
-  draw(line,null,foot?outfit.cloth[2]:outfit.cloth[1],2*w);
-  if(!foot) draw('M0 -8Q'+len*.5+' '+(bend-9)+' '+(len-9)+' -8',null,outfit.edge,3);
-  move(len,0,Math.atan2(-bend,len*.5));
-  oval(-12,0,7,w+2,outfit.sash,ink,3);
-  draw('M-14 -15Q-8 0-14 15',null,gold,4);
-  oval(5,0,foot?19:16,foot?13:16,shade(-14,15,...outfit.fur),ink,3.7);
-  draw("M15-4Q12-2 12 2",null,"#986a685e",2);
-  back(); back();
 }
 
 function actor(p,rabbit,s,t) {
@@ -407,41 +337,97 @@ function paintFrame(p,backdrop,index,t) {
   effects(p,index,t);
 }
 
-export function mountStage(host) {
+export function mountStage(host,recipient="") {
   host.innerHTML=`
     <div class="stage-heading">
-      <h3>鼠兔过招</h3>
+      <div class="stage-modes" role="group" aria-label="选择剧目">
+        <button type="button">月下求婚</button>
+        <button type="button">鼠兔过招</button>
+      </div>
       <button type="button" class="restart">重播</button>
       <button type="button" class="toggle"></button>
     </div>
     <div class="stage-frame">
       <canvas role="img"></canvas>
     </div>
-    <div class="stage-scenes" role="group" aria-label="选择动画"></div>`;
+    <div class="stage-story">
+      <div class="stage-line" aria-live="polite" aria-atomic="true"><b></b><span></span></div>
+      <input type="range" min="0" max="${storyLength}" step="0.1" value="0" aria-label="求婚动画进度">
+      <div class="stage-scenes" role="group" aria-label="求婚片段"></div>
+    </div>
+    <div class="stage-scenes games" role="group" aria-label="选择招式"></div>`;
   const canvas=host.querySelector("canvas");
   const backdrop=document.createElement("canvas");
-  let p;
   const toggle=host.querySelector(".toggle");
+  const [proposal,sparring]=host.querySelectorAll(".stage-modes button");
+  const story=host.querySelector(".stage-story"),games=host.querySelector(".games");
+  const slider=story.querySelector("input");
+  const speaker=story.querySelector("b"), dialogue=story.querySelector("span");
   const motion=matchMedia("(prefers-reduced-motion: reduce)");
-  let index=0,t=motion.matches ? .92 : 0,running=!motion.matches,visible=false;
-  let last=null,frame=0,finished=false;
+  // Reduced-motion visitors see the open ring box until they opt into playback.
+  let isStory=true,index=0,t=motion.matches ? 12 : 0,running=!motion.matches,visible=false;
+  let last=null,frame=0,finished=motion.matches,p,chapter=-1,line=-1;
 
+  function buttons(group,choices,onSelect) {
+    return choices.map(({name},i)=>{
+      const button=document.createElement("button");
+      button.type="button";
+      button.textContent=name;
+      button.onclick=()=>onSelect(i);
+      group.append(button);
+      return button;
+    });
+  }
+  const moments=buttons(story.querySelector(".stage-scenes"),chapters,i=>start(true,chapters[i].at));
+  const moves=buttons(games,scenes,i=>start(false,0,i));
+  function select(list,active) {
+    list.forEach((button,i)=>button.setAttribute("aria-pressed",String(i===active)));
+  }
   function updateControls() {
     toggle.textContent=running?"暂停":"播放";
-    for (const [i,b] of buttons.entries()) b.setAttribute("aria-pressed",String(i===index));
-    canvas.setAttribute("aria-label",scenes[index].description+"，随后靠在一起和好。");
+    select([proposal,sparring],isStory?0:1);
+    host.dataset.story=String(isStory);
+    story.hidden=!isStory;
+    games.hidden=isStory;
+    if (!isStory) {
+      select(moves,index);
+      canvas.setAttribute("aria-label",scenes[index].description+"，随后靠在一起和好。");
+    }
   }
   function draw() {
-    if (p) paintFrame(p,backdrop,index,t);
+    if (!isStory) {
+      if (p) paintFrame(p,backdrop,index,t);
+      return;
+    }
+    const current=chapters.findLastIndex(part=>part.at<=t);
+    if (chapter!==current) {
+      chapter=current;
+      select(moments,chapter);
+      canvas.setAttribute("aria-label",chapters[chapter].description);
+    }
+    const words=caption(t,recipient);
+    if (line!==words.at) {
+      line=words.at;
+      speaker.textContent=words.speaker;
+      speaker.className=words.speaker==="小兔"?"rabbit":"";
+      dialogue.textContent=words.text;
+    }
+    if (slider.valueAsNumber!==Math.round(t*10)/10) slider.value=t.toFixed(1);
+    if (p) paintProposal(p,backdrop,t);
   }
   function animate(now) {
-    if (last!==null) t+=Math.min(now-last,80)/1000;
+    // Cap the crowd scene at 30 fps, including on high-refresh phones.
+    if (isStory && last!==null && now-last<32) {
+      frame=requestAnimationFrame(animate);
+      return;
+    }
+    if (last!==null) t+=Math.min(now-last,100)/1000;
     last=now;
-    if (t>=duration) {
-      if (motion.matches) {
+    if (t>=(isStory?storyLength:duration)) {
+      if (isStory || motion.matches) {
         running=false;
         finished=true;
-        t=5.4;
+        t=isStory?storyLength:5.4;
       } else {
         t-=duration;
         index=(index+1)%scenes.length;
@@ -456,28 +442,34 @@ export function mountStage(host) {
     last=null;
     frame=running && visible && !document.hidden ? requestAnimationFrame(animate) : 0;
   }
-  function start(i) {
-    index=i;
+  function start(nextStory,at=0,move=index) {
+    const changed=isStory!==nextStory;
+    isStory=nextStory;
+    chapter=-1;
+    index=move;
     finished=false;
-    t=0;
+    t=at;
     running=true;
     updateControls();
-    draw();
+    if (changed) resize();
+    else draw();
     schedule();
   }
-  const buttons=scenes.map(({name},i)=>{
-    const button=document.createElement("button");
-    button.type="button";
-    button.textContent=name;
-    button.onclick=()=>start(i);
-    host.querySelector(".stage-scenes").append(button);
-    return button;
-  });
-  host.querySelector(".restart").onclick=()=>start(index);
+  proposal.onclick=()=>start(true);
+  sparring.onclick=()=>start(false);
+  host.querySelector(".restart").onclick=()=>start(isStory);
   toggle.onclick=()=>{
-    if (finished) return start(index);
+    if (finished) return start(isStory);
     running=!running;
     updateControls();
+    schedule();
+  };
+  slider.oninput=()=>{
+    t=slider.valueAsNumber;
+    finished=t===storyLength;
+    running=false;
+    updateControls();
+    draw();
     schedule();
   };
   function reduce() {
@@ -491,11 +483,11 @@ export function mountStage(host) {
     const w=Math.round(canvas.clientWidth*ratio), h=Math.round(canvas.clientHeight*ratio);
     if (!w || !h) return;
     canvas.width=w; canvas.height=h;
-    const scale=h/height;
+    const scale=h/(isStory?storyHeight:height);
     // Setting the bitmap size resets the context, including its stroke styles.
     p=brush(canvas.getContext("2d"));
     p.c.setTransform(scale,0,0,scale,(w-width*scale)/2,0);
-    backdrop.width=Math.ceil(width*scale); backdrop.height=h;
+    backdrop.width=Math.ceil(width*scale); backdrop.height=Math.ceil(height*scale);
     const bg=brush(backdrop.getContext("2d"));
     bg.c.scale(scale,scale);
     garden(bg);
@@ -506,13 +498,14 @@ export function mountStage(host) {
   const size=new ResizeObserver(resize);
   size.observe(canvas);
   const observer=new IntersectionObserver(([entry])=>{
-    visible=entry.isIntersecting;
+    visible=entry.isIntersecting && entry.intersectionRatio>=.4;
     schedule();
-  });
+  },{threshold:.4});
   observer.observe(canvas);
   motion.addEventListener("change",reduce);
   document.addEventListener("visibilitychange",schedule);
   return ()=>{
+    running=visible=false;
     cancelAnimationFrame(frame);
     observer.disconnect();
     size.disconnect();
