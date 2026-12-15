@@ -70,8 +70,9 @@ async function handle(req,env) {
   }
   const callback = origin+"/auth/callback";
   if(pathname==="/auth/login" && req.method==="GET") {
-    const state=url64(random(32)),verifier=url64(random(32));
     const book=books.includes(searchParams.get("book"))?searchParams.get("book"):"shelf";
+    if (await readSession(req,env,"session")) return redirect("/family.html#"+book);
+    const state=url64(random(32)),verifier=url64(random(32));
     const value=await crypt(env.SESSION_KEY,"flow",{state,verifier,book,expires:Date.now()+600000});
     const params=new URLSearchParams({client_id:env.CLIENT_ID,redirect_uri:callback,state,
       code_challenge:url64(new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(verifier)))),

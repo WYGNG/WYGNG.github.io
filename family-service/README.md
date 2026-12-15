@@ -1,6 +1,6 @@
 # 家庭小筑 · GitHub App 登录服务
 
-GitHub Pages 上的三卷可直接试用，只在页面内存中保留草稿。正式版由一个 Cloudflare Worker 同源提供页面、登录回调和读写接口。GitHub 仅显示登录和授权页，随后回到选择的卷册。
+主页的「家庭小筑」直接进入正式登录流程，已有有效会话时直接打开三卷。旧书签 family.html 保留试用功能，草稿只在当前页面内存中保留。正式版由一个 Cloudflare Worker 同源提供页面、登录回调和读写接口。GitHub 仅显示登录和授权页，随后回到选择的卷册。
 端点已按 yugang.workers.dev 预填。使用 Node.js 24，在解压后的 family-service 目录中，Windows 双击 start.cmd，macOS 或 Linux 在终端执行 `node start.mjs`。按提示完成授权、安装和备份。若已有加密数据，务必先恢复原配置。仅检查本机构建可执行 `node start.mjs --check`。下方手动流程供其他子域名使用。
 
 
