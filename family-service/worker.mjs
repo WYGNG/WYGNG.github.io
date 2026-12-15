@@ -1,16 +1,23 @@
 // A GitHub App installed only on the private repository issues user access tokens.
 const repo = "https://api.github.com/repos/WYGNG/WYGNG-private";
 const owner = 36793022;
-const books = ["home","records","journal"];
+const books = ["home","records","journal","couple"];
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const random = n => crypto.getRandomValues(new Uint8Array(n));
 function base64(bytes) {
+  if (bytes.toBase64) return bytes.toBase64();
   let s="";
   for(let i=0;i<bytes.length;i+=8192) s+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return btoa(s);
 }
-const unbase = s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function unbase(s) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);
+  const raw=atob(s);
+  const bytes=new Uint8Array(raw.length);
+  for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+  return bytes;
+}
 const url64 = b=>base64(b).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
 async function crypt(secret, purpose, value, decrypt=false) {
   const key = await crypto.subtle.importKey("raw",unbase(secret),"AES-GCM",false,["encrypt","decrypt"]);
@@ -64,14 +71,25 @@ async function prepareImport(token,secret) {
   })});
   return saved.ok ? reply({pending:true}) : reply({},502);
 }
-async function readImport(secret,envelope) {
+async function readImport(secret,envelope,book) {
   const [,point,wrapped,payload]=envelope.split(".");
   const algorithm={name:"ECDH",namedCurve:"P-256"};
   const receiver=await crypto.subtle.importKey("jwk",await crypt(secret,"home-import-v1",wrapped,true),algorithm,false,["deriveBits"]);
   const sender=await crypto.subtle.importKey("raw",unbase(point),algorithm,false,[]);
   const shared=await crypto.subtle.deriveBits({name:"ECDH",public:sender},receiver,256);
   const key=await crypto.subtle.digest("SHA-256",shared);
-  return crypt(base64(new Uint8Array(key)),"home",payload,true);
+  // The original receiver stays sealed under home-import-v1. Each transfer
+  // authenticates its own destination to prevent swapping encrypted books.
+  return crypt(base64(new Uint8Array(key)),book,payload,true);
+}
+function hasMoments(items) {
+  const roles = ["love","wedding","birthdayLeft","birthdayRight"];
+  const fixed = items.filter(row=>row.kind);
+  return fixed.length===roles.length && roles.every(role=>fixed.some(row=>
+    row.kind===role && row.title && /^\d{4}-\d{2}-\d{2}$/.test(row.day) &&
+    Number.isFinite(Date.parse(row.day)) && new Date(row.day).toISOString().startsWith(row.day) &&
+    (!["love","birthdayLeft"].includes(role) || row.image)
+  ));
 }
 async function handle(req,env) {
   const {pathname,origin,searchParams}=new URL(req.url);
@@ -132,7 +150,7 @@ async function handle(req,env) {
   if(book==="home" && req.method==="POST") return prepareImport(token,env.DATA_KEY);
   if(req.method==="GET") {
     const file=await github(token,path+"?ref=main");
-    if(file.status===404) return reply({items:[],sha:null});
+    if(file.status===404) return book==="couple" ? reply({},404) : reply({items:[],sha:null});
     if(!file.ok) return reply({},502);
     const {sha,size,content}=await file.json();
     if(size>9*1024*1024 || !/^[a-f0-9]{40}$/.test(sha)) return reply({},422);
@@ -145,9 +163,11 @@ async function handle(req,env) {
       encrypted=await blob.text();
     }
     if(book==="home" && encrypted.startsWith("pending1.")) return reply({pending:true},428);
-    if(book==="home" && encrypted.startsWith("transfer1."))
-      return reply({sha,items:await readImport(env.DATA_KEY,encrypted)});
-    return reply({sha,items:await crypt(env.DATA_KEY,book,encrypted,true)});
+    const items = (book==="home" || book==="couple") && encrypted.startsWith("transfer1.")
+      ? await readImport(env.DATA_KEY,encrypted,book)
+      : await crypt(env.DATA_KEY,book,encrypted,true);
+    if(book==="couple" && !hasMoments(items)) return reply({},422);
+    return reply({sha,items});
   }
   if(req.method!=="PUT") return reply({},405);
   if(!req.headers.get("Content-Type")?.startsWith("application/json")) return reply({},415);
@@ -160,6 +180,7 @@ async function handle(req,env) {
       ["title","day","body","category","image"].every(k=>typeof row[k]==="string") &&
       (!row.image || /^data:image\/(jpeg|png|webp);base64,/.test(row.image))) ||
       !(sha===null || typeof sha==="string" && /^[a-f0-9]{40}$/.test(sha))) return reply({},400);
+  if(book==="couple" && (!sha || !hasMoments(items))) return reply({},400);
   const encrypted=await crypt(env.DATA_KEY,book,items);
   const saved=await github(token,path,{method:"PUT",body:JSON.stringify({
     message:"更新加密卷册",branch:"main",sha:sha||undefined,content:base64(encoder.encode(encrypted))

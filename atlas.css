@@ -1,0 +1,61 @@
+.trip-title,.atlas-spread,.atlas-heading,.atlas-detail,.atlas-list button,.atlas-stats,
+.trip-map-title { display:flex; align-items:center; justify-content:space-between }
+.trip-title { padding:0 0 16px }
+.trip-title h2 { margin:0; font:normal clamp(23px,4vw,32px) KaiTi,serif; color:#18483f; letter-spacing:.15em }
+.trip-title h2::after { content:'行记'; display:inline-block; vertical-align:middle; margin-left:7px; background:#9d4132;
+  border-radius:3px; padding:3px; writing-mode:vertical-rl; color:#fff4da; font:13px/1 KaiTi,serif; letter-spacing:2px }
+.trip-title button,.trip-map-title button { background:transparent; color:#18483f; padding:7px 10px; font-size:14px }
+.trip-title button:hover,.trip-map-title button:hover { background:#e7d9ba }
+.atlas-stats { margin:0 0 18px; padding:15px 0; border-block:1px solid #af925b99; text-align:center; color:#5c5745 }
+.atlas-stats div { flex:1; min-width:0 }
+.atlas-stats div+div { border-left:1px solid #bfb18e }
+.atlas-stats dt { font-size:13px; letter-spacing:.1em }
+.atlas-stats dd { margin:5px 0 0; color:#17483f; font:normal clamp(24px,3.4vw,36px)/1 Georgia,serif }
+.atlas-stats small { margin-left:5px; font-size:14px }
+.atlas-spread { display:grid; grid-template-columns:1.42fr 1fr; gap:22px; align-items:stretch }
+.atlas-chart { position:relative; display:grid; place-items:center; overflow:hidden; isolation:isolate;
+  border:2px solid #a38750; border-radius:7px; background:radial-gradient(ellipse at 52% 46%,#215553,#0c3437 75%,#09282a);
+  color:#f3dfb0; box-shadow:inset 0 0 30px #071c1c99 }
+.atlas-chart::before,.atlas-chart::after { content:''; position:absolute; inset:6px; pointer-events:none; z-index:-1;
+  border:1px solid #dabb7a66; border-radius:3px;
+  background:linear-gradient(#91d6ca10 1px,transparent 1px),linear-gradient(90deg,#91d6ca10 1px,transparent 1px);
+  background-size:38px 38px; background-position:center }
+.atlas-chart::after { inset:0; background:url('assets/summer.webp') center bottom/cover; filter:grayscale(1);
+  border:0; mix-blend-mode:luminosity; opacity:.1; mask-image:linear-gradient(155deg,black,transparent 50%,black) }
+.atlas-compass { position:absolute; left:6%; top:7%; width:10%; pointer-events:none }
+.atlas-map { display:block; width:100%; aspect-ratio:1.08 }
+.atlas-map g:first-child path { fill:#1b9395; stroke:#9ce1d6; stroke-width:.9; vector-effect:non-scaling-stroke; cursor:pointer }
+.atlas-map g:first-child path:is(:hover,.is-current) { fill:#cd543d; stroke:white; stroke-width:1.6 }
+.atlas-map text { font-family:"Songti SC",SimSun,serif; fill:#fff9e3; stroke:#103536; paint-order:stroke; font-weight:bold }
+.atlas-list button[data-city]::before { content:''; display:inline-block; width:.6em; height:.6em; border-radius:50%; margin-right:.55em; background:#178181;font-size:13px }
+.atlas-chart .atlas-reset,.atlas-hint { position:absolute; z-index:1; top:5%; right:5%; font-size:14px; padding:6px 10px }
+.atlas-hint { top:auto; right:auto; left:4%; bottom:4%; background:#0c2928e6; color:#fff3d9; border-radius:4px; pointer-events:none }
+.atlas-heading { height:35px; margin-bottom:10px }
+.atlas-heading h3,.trip-map-title h3 { margin:0; font-size:21px; font-weight:normal; letter-spacing:.12em; color:#18483f }
+.atlas-heading button,.atlas-detail button { background:transparent; color:#883324; border:0; padding:6px 2px; text-decoration:underline; text-underline-offset:4px }
+.atlas-directory { min-width:0 }
+.atlas-directory input { width:100%; background:#fffcf3aa; color:#27483f; padding:9px 12px; font-size:16px }
+.atlas-list { display:grid; grid-template-columns:1fr 1fr; column-gap:18px; margin:8px 0 }
+.atlas-list button { border:none; border-bottom:1px solid #b9a88385; border-radius:0; background:none; color:#1c433c;
+ padding:6px; min-height:42px; font-size:16px }
+.atlas-list button:is(:hover,:focus-visible,.is-current) { background:#dcceb0; color:#6c2f23 }
+.atlas-list button small { margin-left:auto; font-size:13px; color:#695e46 }
+.atlas-detail { flex-wrap:wrap; font-size:14px; line-height:1.6; margin-top:12px; min-height:34px; color:#3a5e51 }
+.atlas-source { font-size:13px; color:#665d48; margin:12px 0 20px; line-height:1.65 }
+.trip-map-title { border-top:1px solid #b7a57c; padding:20px 0 12px }
+#mapStatus { font-size:14px; line-height:1.5; margin-bottom:6px }
+#travelMap { position:relative; overflow:hidden }
+#travelMap:empty::before { content:'高德地图'; position:absolute; inset:0; display:grid; place-items:center; color:#746342; letter-spacing:.22em }
+@media(max-width:740px){
+ .atlas-spread { grid-template-columns:1fr; gap:16px }
+ .atlas-stats { display:grid; grid-template-columns:1fr 1fr; row-gap:13px; padding:12px 0 }
+ .atlas-stats div:nth-child(3) { border:0 }
+ .atlas-chart { scroll-margin:8px }
+ .atlas-hint { display:none }
+ .atlas-heading { margin-bottom:6px }
+ .atlas-list { column-gap:10px }
+ .atlas-list button { min-height:44px; font-size:15px; padding:5px 2px }
+ .atlas-list button small { font-size:12px }
+ .trip-title { padding:4px 0 12px }
+ .trip-title button { padding:7px; font-size:13px }
+}

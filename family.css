@@ -86,3 +86,53 @@ select{display:block;width:100%;background:#fffaf0;color:inherit;font:inherit;pa
 #notice:not(:empty){padding:12px}
 #mode{font-size:14px}
 @media(max-width:480px){.fields{grid-template-columns:1fr}.book-head{padding:18px}#filter{width:48%}.paper button{padding-inline:10px}}
+
+/* The fourth volume is available only after a successful session check. */
+@media(min-width:701px){
+  nav:has(#coupleVolume:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  nav:has(#coupleVolume:not([hidden])) .volume{padding:22px 16px}
+}
+@media(min-width:701px) and (max-width:940px){
+  nav:has(#coupleVolume:not([hidden])){grid-template-columns:1fr 1fr}
+  nav:has(#coupleVolume:not([hidden])) .volume{min-height:225px}
+}
+.volume img,#moments img,#together img{cursor:inherit}
+.book-head:has(#together:not([hidden])){position:relative;isolation:isolate;overflow:hidden;background:#103631;min-height:268px}
+.book-head:has(#together:not([hidden])) h2{margin:34px 0 3px;font-size:44px}
+#together img,#together::after{position:absolute;top:0;right:0;width:69%;height:100%;z-index:-2;object-fit:cover;object-position:50% 45%}
+#together::after{content:"";background:linear-gradient(90deg,#103631,transparent 40%);z-index:-1}
+#together p{margin:22px 0 0;color:#ffe4a8;width:fit-content;padding-top:10px;border-top:1px solid #dbbf8380;font-size:15px}
+.moment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.moment-grid>div{display:flex;align-items:center;justify-content:center;gap:18px;padding:16px 10px;background:#fffaf0;
+  border:1px solid #cbad77;border-radius:8px;overflow-wrap:anywhere}
+.moment-grid .anniversary{background:linear-gradient(140deg,#f7e9cf,#fffaf1);text-align:center;outline:1px solid #ccab755c;outline-offset:-6px}
+.moment-grid h3{font:600 21px/1.5 KaiTi,serif;letter-spacing:.08em;margin:0}
+.moment-grid time{display:block;font:15px/1.6 Georgia,serif;color:#715f42;letter-spacing:.09em}
+.moment-grid p{margin:5px 0;font-size:15px}
+.anniversary b{font:normal 36px/1.25 Georgia,serif;color:#993d2b}
+.anniversary small{color:#735e40}
+.birthday h3 span{display:inline-block;margin-left:8px;font:13px/1.45 KaiTi,serif;vertical-align:middle;border:1px solid #a24631;border-radius:3px;color:#9e3827;padding:1px 4px}
+.birthday p{margin:4px 0 0;color:#833925;font-size:14px}
+.portrait{border-radius:50%;width:31%;max-width:98px;aspect-ratio:1;overflow:hidden;border:3px double #b39253;flex:none}
+.portrait img{width:200%;height:100%;object-fit:cover}
+.birthdayRight img{transform:translateX(-50%)}
+.moment-credit{display:block;font-size:12px;color:#776344;text-align:center;margin-top:12px}
+.diary-title{display:flex;align-items:center;gap:16px;font:600 21px KaiTi,serif;letter-spacing:.12em;margin:28px auto 16px}
+.diary-title::after{content:"";height:1px;flex:1;background:#ceb78a}
+@media(max-width:700px){
+  .book-head:has(#together:not([hidden])){min-height:0;padding:16px 18px}
+  .book-head:has(#together:not([hidden])) h2{font-size:32px;margin-top:24vw}
+  .book-head:has(#together:not([hidden])) #subtitle{display:none}
+  #together p{margin-top:5px;padding:0;border:0}
+  #together img,#together::after{width:100%}
+  #together::after{background:linear-gradient(#09241e8f,transparent 32%,transparent 49%,#09241eee 96%)}
+  .moment-grid{gap:10px}
+  .moment-grid>div{gap:7px;padding:13px 4px}
+  .moment-grid .birthday{flex-direction:column;text-align:center}
+  .portrait{width:65%}
+  .moment-grid h3{font-size:18px;letter-spacing:0}
+  .moment-grid time,.moment-grid p{font-size:13px}
+  .birthday h3 span{margin-left:5px;font-size:12px}
+  .anniversary b{font-size:29px}
+  .anniversary small{font-size:12px}
+}
