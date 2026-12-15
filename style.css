@@ -142,7 +142,9 @@ body{isolation:isolate}.backdrop{z-index:-1}.bg-layer:first-child{background-ima
 @media(max-width:950px),(max-height:700px){
   .hero{padding-bottom:12px}
   footer,.season-picker{position:relative;inset:auto;transform:none;justify-content:center;margin:12px auto}
-  .season-picker{padding-bottom:84px}
+  .season-picker{padding-bottom:84px;pointer-events:none}
+  .season-picker button{pointer-events:auto}
+  .bottom-links{z-index:5}
 }
 @media(min-width:951px) and (max-height:920px){
   .hero{padding-top:10px}

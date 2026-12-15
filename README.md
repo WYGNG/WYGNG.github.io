@@ -8,6 +8,15 @@
 
 `assets/` 下的 `shanghai.webp`、`jiuhua.webp`、`seaside.webp` 和 `wolonggang.webp` 均为 AI 原创风景画面（1672 × 941），并非现场摄影。`vistas.js` 按画面坐标绘制动效，换图时请同步调整动画位置和 `app.js` 中的竖屏取景中心。动画尊重系统的减少动态效果偏好，也可以在首页手动开关。
 
+## 回家
+
+从首页底部或「山河足迹」进入[回家](https://wygng.github.io/#homecoming)。可切换九华山和卧龙岗，选择自驾或高铁。点击沿途站点或拖动进度条可定位到某一段。长卷采用 AI 原创山水画，车辆、飞鸟和水光由 SVG 绘制。画中路线、停靠顺序与动画进度仅作示意。
+
+- `home-routes.js` 只使用张江高科地铁站、公开车站和景区游客服务中心。自驾及高铁两端的公路接驳使用高德驾车规划，可在站内预览或打开高德导航。高德 JS 服务不可用时保留按名称导航和搜索终点的入口。
+- 高铁段按北京时间和所选乘车日生成铁路 12306 查询链接。上海虹桥、九华山、南阳东的车站代码与[铁路站名表存档](https://github.com/pomerun/china-railway-station)交叉核对。参考站点与车站坐标取自 [Rail Time Atlas](https://github.com/sleepanda/rail-time-atlas) 所用的[中国铁路 GTFS](https://github.com/wensimehrp/chinese-railway-gtfs/releases/tag/gtfs-20261121-092339)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，车站位置源自 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，本页转换为 GCJ-02）。发车信息、停靠站与余票以铁路 12306 当日查询为准。
+
+运行 `node --test tests/homecoming.test.mjs` 验证站点衔接、导航参数、乘车日期与动画换乘时机。
+
 ## 山河足迹
 
 [山河足迹](https://wygng.github.io/#travel) 读取 `assets/travel-records.json` 中已确认公开的城市级记录。
