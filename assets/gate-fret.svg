@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60" fill="none">
+  <defs><path id="lattice" d="M0 6H120M0 54H120M0 17H9L22 30L9 43H0M30 6V17L17 30L30 43V54M60 6V17L47 30L60 43V54M90 6V17L77 30L90 43V54M120 17H111L98 30L111 43H120M30 17H47V43H30M90 17H73V43H90M60 17L73 30L60 43M39 17V43M81 17V43"/></defs>
+  <use href="#lattice" stroke="#081f1d" stroke-width="6"/>
+  <use href="#lattice" stroke="#d0ac65" stroke-width="1.6"/>
+</svg>

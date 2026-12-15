@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 264">
+  <defs>
+    <linearGradient id="bronze" x2=".24" y2="1">
+      <stop stop-color="#fff0ad"/><stop offset=".14" stop-color="#bf7d2d"/>
+      <stop offset=".36" stop-color="#f6cf7a"/><stop offset=".7" stop-color="#a96b26"/>
+      <stop offset=".93" stop-color="#5c3118"/><stop offset="1" stop-color="#f6c463"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".17" x2=".76" y2=".95">
+      <stop stop-color="#7c471b"/><stop offset=".13" stop-color="#f6c573"/>
+      <stop offset=".26" stop-color="#ffefb0"/><stop offset=".5" stop-color="#ae6c27"/>
+      <stop offset=".69" stop-color="#714019"/><stop offset=".84" stop-color="#e8a84d"/>
+      <stop offset="1" stop-color="#ffe897"/>
+    </linearGradient>
+    <radialGradient id="stud" cx=".36" cy=".24" r=".74">
+      <stop stop-color="#fff5c6"/><stop offset=".32" stop-color="#efbe65"/>
+      <stop offset=".7" stop-color="#9b5b23"/><stop offset="1" stop-color="#472718"/>
+    </radialGradient>
+    <g id="petal">
+      <path d="M100 46Q76 28 100 3Q124 28 100 46Z" fill="url(#bronze)" stroke="#5c361a" stroke-width="2"/>
+      <path d="M100 39Q85 27 100 11Q115 27 100 39" fill="#523b20" stroke="#ffe694" stroke-width="1.7"/>
+      <circle cx="100" cy="26" r="6.8" fill="url(#stud)" stroke="#eabb62"/>
+    </g>
+    <g id="triad"><use href="#petal"/><use href="#petal" transform="rotate(22.5 100 100)"/><use href="#petal" transform="rotate(45 100 100)"/><use href="#petal" transform="rotate(67.5 100 100)"/></g>
+  </defs>
+  <circle cx="100" cy="100" r="85" fill="#563419" stroke="url(#rim)" stroke-width="5"/>
+  <use href="#triad"/><use href="#triad" transform="rotate(90 100 100)"/><use href="#triad" transform="rotate(180 100 100)"/><use href="#triad" transform="rotate(270 100 100)"/>
+  <circle cx="100" cy="100" r="62" fill="#5f3d1e" stroke="url(#bronze)" stroke-width="9"/>
+  <circle cx="100" cy="100" r="52" fill="#65461e" stroke="#f1c367" stroke-dasharray="2 5.43" stroke-width="5"/>
+  <circle cx="100" cy="100" r="43" fill="url(#stud)" stroke="url(#rim)" stroke-width="6"/>
+  <path d="M76 104V79Q100 62 124 79V104Z" fill="url(#bronze)" stroke="#5a3819" stroke-width="2"/>
+  <g fill="none">
+    <circle cx="100" cy="182" r="71" stroke="#1a130dbc" stroke-width="24"/>
+    <circle cx="100" cy="171" r="71" stroke="#422713" stroke-width="24"/>
+    <circle cx="100" cy="171" r="71" stroke="url(#bronze)" stroke-width="21"/>
+    <circle cx="100" cy="171" r="71" stroke="url(#rim)" stroke-width="13"/>
+    <path d="M28 174Q27 144 53 119M62 229Q97 252 132 233" stroke="#fff1b4" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+  <rect x="77" y="79" width="46" height="46" rx="9" fill="url(#bronze)" stroke="#5a3113" stroke-width="3"/>
+  <path d="M84 84V118M116 84V118" stroke="#ffe398" stroke-width="2"/>
+  <path d="M100 89L111 101L100 113L89 101Z" fill="#693b18" stroke="#ffe291"/>
+  <circle cx="100" cy="101" r="6" fill="url(#stud)"/>
+</svg>
