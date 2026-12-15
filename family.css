@@ -136,3 +136,25 @@ select{display:block;width:100%;background:#fffaf0;color:inherit;font:inherit;pa
   .anniversary b{font-size:29px}
   .anniversary small{font-size:12px}
 }
+
+/* Two Hearts · the miniature theatre shares the diary's paper and border. */
+.sparring { margin-top:24px }
+.stage-heading { display:flex; align-items:center; gap:8px; margin:0 0 10px }
+.stage-heading h3 { display:flex; align-items:center; gap:12px; font:600 21px KaiTi,serif; letter-spacing:.12em; margin:0 4px 0 0; flex:1 }
+.stage-heading h3::after { content:""; height:1px; flex:1; background:#ceb78a }
+.sparring button { min-height:36px; border:1px solid #cdb482; background:#fffaf0; color:#24584c; padding:4px 12px; font-size:14px }
+.sparring button:hover { background:#f2e5c7 }
+.sparring button:focus-visible { outline:3px solid #176558; outline-offset:2px }
+.stage-frame { position:relative; overflow:hidden; border:2px solid #b58c50; border-radius:9px; background:#193c3d }
+.stage-frame::after { content:""; position:absolute; inset:4px; border:1px solid #f8d29292; border-radius:5px; pointer-events:none }
+.stage-frame canvas { display:block; width:100%; height:auto; aspect-ratio:960/430 }
+.stage-scenes { display:flex; gap:9px; margin-top:10px }
+.stage-scenes button { flex:1; padding:6px 0; font-size:16px; letter-spacing:.13em }
+.stage-scenes [aria-pressed=true] { color:#ffefd1; border:3px double #d7ab61; padding-block:4px; background:#933f32 }
+@media(max-width:560px){
+  .stage-frame canvas { aspect-ratio:730/430 }
+  .stage-heading h3 { font-size:19px; gap:6px; letter-spacing:.06em }
+  .stage-heading { gap:6px }
+  .stage-scenes { gap:6px }
+  .stage-scenes button { padding-inline:3px; font-size:15px; letter-spacing:.05em }
+}
