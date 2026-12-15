@@ -49,6 +49,30 @@ async function readSession(req,env,name) {
     return value.expires>Date.now() ? value : null;
   } catch { return null; }
 }
+// The sender never receives the vault key. Only the public point and an
+// authenticated, sealed copy of the receiver's private key leave the Worker.
+async function prepareImport(token,secret) {
+  const url=repo+"/contents/home/import.pub";
+  const existing=await github(token,url+"?ref=main");
+  if(existing.ok) return reply({pending:true});
+  if(existing.status!==404) return reply({},502);
+  const pair=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+  const point=base64(new Uint8Array(await crypto.subtle.exportKey("raw",pair.publicKey)));
+  const wrapped=await crypt(secret,"home-import-v1",await crypto.subtle.exportKey("jwk",pair.privateKey));
+  const saved=await github(token,url,{method:"PUT",body:JSON.stringify({
+    branch:"main",message:"准备加密导入",content:base64(encoder.encode(JSON.stringify({point,wrapped})))
+  })});
+  return saved.ok ? reply({pending:true}) : reply({},502);
+}
+async function readImport(secret,envelope) {
+  const [,point,wrapped,payload]=envelope.split(".");
+  const algorithm={name:"ECDH",namedCurve:"P-256"};
+  const receiver=await crypto.subtle.importKey("jwk",await crypt(secret,"home-import-v1",wrapped,true),algorithm,false,["deriveBits"]);
+  const sender=await crypto.subtle.importKey("raw",unbase(point),algorithm,false,[]);
+  const shared=await crypto.subtle.deriveBits({name:"ECDH",public:sender},receiver,256);
+  const key=await crypto.subtle.digest("SHA-256",shared);
+  return crypt(base64(new Uint8Array(key)),"home",payload,true);
+}
 async function handle(req,env) {
   const {pathname,origin,searchParams}=new URL(req.url);
   if(origin!==env.ORIGIN) return reply({},403);
@@ -105,6 +129,7 @@ async function handle(req,env) {
   const info=await github(token,repo);
   if(!info.ok || (await info.json()).private!==true) return reply({},403);
   const path=repo+"/contents/"+book+"/archive.enc";
+  if(book==="home" && req.method==="POST") return prepareImport(token,env.DATA_KEY);
   if(req.method==="GET") {
     const file=await github(token,path+"?ref=main");
     if(file.status===404) return reply({items:[],sha:null});
@@ -119,6 +144,9 @@ async function handle(req,env) {
       if(!blob.ok) return reply({},502);
       encrypted=await blob.text();
     }
+    if(book==="home" && encrypted.startsWith("pending1.")) return reply({pending:true},428);
+    if(book==="home" && encrypted.startsWith("transfer1."))
+      return reply({sha,items:await readImport(env.DATA_KEY,encrypted)});
     return reply({sha,items:await crypt(env.DATA_KEY,book,encrypted,true)});
   }
   if(req.method!=="PUT") return reply({},405);
