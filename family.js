@@ -102,10 +102,10 @@ function renderMoments() {
   element("small","按北京时间计算　｜　生肖图为 AI 创作",panel).className="moment-credit";
   const stage = element("section","",panel);
   stage.className = "sparring";
-  stage.setAttribute("aria-label","鼠兔过招");
+  stage.setAttribute("aria-label","鼠兔小剧场");
   stage.hidden = true;
-  import("./couple-stage.js").then(({mountStage})=>{
-    if (stage.isConnected) disposeStage = mountStage(stage);
+  import("./couple-stage.js?v=2").then(({mountStage})=>{
+    if (stage.isConnected) disposeStage = mountStage(stage,events[3].title);
   }).catch(()=>{
     // Animation is optional. A failed download must not block the private journal.
     stage.remove();
