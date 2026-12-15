@@ -10,17 +10,110 @@ function life(){let offset=(new Date(year,month-1,1).getDay()+6)%7;main.innerHTM
 renderLifeStages();$("year").onchange=e=>{year=+e.target.value;day=1;life()};main.querySelectorAll("[data-month]").forEach(b=>b.onclick=()=>{month=+b.dataset.month;day=1;life()});main.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{day=+b.dataset.day;life()});function save(){try{localStorage.setItem("yugang-v2-events",JSON.stringify(events));life()}catch{alert("保存失败，请导出备份")}}$("event").onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);(events[key()]??=[]).push({title:f.get("title"),body:f.get("body"),resources:["feishu","onedrive"].filter(p=>safe(f.get(p))).map(p=>({provider:p,url:f.get(p)}))});save()};main.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>{if(confirm("删除这条本地记录？")){events[key()].splice(+b.dataset.delete,1);save()}});$("export").onclick=()=>{let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(events,null,2)],{type:"application/json"}));a.download="life-archive.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}
 let playMode="order";try{playMode=localStorage.getItem("music-mode")||"order"}catch{}function play(){if(!tracks.length)return;const t=tracks[track];if(!t.url)t.url=originalMusic(t);$("trackTitle").textContent=t.name;$("audio").src=t.url;$("audio").play().catch(()=>{});if($("playlist"))renderPlaylist()}function advance(){if(!tracks.length)return;if(playMode==="shuffle"&&tracks.length>1)track=(track+1+Math.floor(Math.random()*(tracks.length-1)))%tracks.length;else track=(track+1)%tracks.length;play()}function renderPlaylist(){const el=$("playlist");if(!el)return;el.innerHTML=tracks.map((t,i)=>'<button class="song '+(i===track?'selected':'')+'" data-track="'+i+'"><span>'+esc(t.name)+'</span><small>'+esc(t.style||"本地音乐")+'</small></button>').join("");el.querySelectorAll("[data-track]").forEach(b=>b.onclick=()=>{track=+b.dataset.track;play()})}$("next").onclick=advance;$("audio").onended=()=>{if(playMode==="single"){$("audio").currentTime=0;$("audio").play().catch(()=>{})}else advance()};
 function game(){main.innerHTML='<h2>弈棋雅阁 · 五子棋</h2><p id="status">黑棋先行</p><canvas id="board" width="600" height="600"></canvas><p><button id="undo">悔棋</button> <button id="reset">重新开局</button></p><p>本地双人模式；围棋待实现。</p>';let b=Array(225).fill(0),h=[],t=1,w=false,c=$("board"),ctx=c.getContext("2d");function draw(){ctx.clearRect(0,0,600,600);ctx.strokeStyle="#76532d";for(let i=0;i<15;i++){let p=20+i*40;ctx.beginPath();ctx.moveTo(p,20);ctx.lineTo(p,580);ctx.moveTo(20,p);ctx.lineTo(580,p);ctx.stroke()}b.forEach((v,i)=>{if(v){ctx.beginPath();ctx.arc(20+i%15*40,20+Math.floor(i/15)*40,17,0,Math.PI*2);ctx.fillStyle=v===1?"#242824":"#fff6df";ctx.fill();ctx.stroke()}})}c.onclick=e=>{if(w)return;let r=c.getBoundingClientRect(),x=Math.round(((e.clientX-r.left)*600/r.width-20)/40),y=Math.round(((e.clientY-r.top)*600/r.height-20)/40);if(x<0||x>14||y<0||y>14||b[y*15+x])return;b[y*15+x]=t;h.push(y*15+x);for(let [dx,dy] of [[1,0],[0,1],[1,1],[1,-1]]){let n=1;for(let s of [-1,1])for(let k=1;k<15;k++){let a=x+dx*k*s,z=y+dy*k*s;if(a<0||a>14||z<0||z>14||b[z*15+a]!==t)break;n++}if(n>=5)w=true}$("status").textContent=w?(t===1?"黑棋":"白棋")+"获胜":h.length===225?"和棋":(t===1?"白棋":"黑棋")+"落子";if(!w)t=3-t;draw()};$("undo").onclick=()=>{if(h.length){let i=h.pop();t=b[i];b[i]=0;w=false;$("status").textContent=(t===1?"黑棋":"白棋")+"落子";draw()}};$("reset").onclick=game;draw()}
-names.hardware="硬件问道";names.software="软件修研";function page(p){if(document.body.classList.contains("enjoy-scene")) enjoyScene(false);if(p==="family"){location.assign(withDisplayMode("https://yugang-family.yugang.workers.dev/auth/login"));return}if(p==="yearbook")p="life";$("panel").classList.toggle("chronicle",p==="life");$("panel").hidden=false;document.body.classList.add("panel-open");if(p==="life")life();else if(p==="travel")travelPage();else if(p==="hardware"||p==="software")studyPage(p);else if(p==="links"||p==="tools")directoryPage(p);else if(p==="dates")datesPage();else if(p==="weather"||p==="terms")weatherPage();else if(p==="music")music();else if(p==="game")gameHall();else if(p==="blog")main.innerHTML="<h2>技术问道</h2><p>以笔记道，以代码求索。历史文章保留在原平台。</p><div class=\"profile-links\"><a href=\"https://www.zhihu.com/people/driver-explorer\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>知乎</strong><span>历史博客、技术分享与问答</span><small>访问原站 ↗</small></a><a href=\"https://blog.csdn.net/qq_38145502\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>CSDN</strong><span>技术文章与学习笔记</span><small>访问原站 ↗</small></a><a href=\"https://github.com/WYGNG\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>GitHub</strong><span>开源项目与代码</span><small>访问原站 ↗</small></a><a href=\"https://github.com/WYGNG/WYGNG.github.io/tree/backup/legacy/archives\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>鱼缸屋 · 旧站归档</strong><span>旧博客历史存档</span><small>访问原站 ↗</small></a></div>";else if(p==="social")main.innerHTML="<h2>四海知音</h2><p>山河万里，四海相逢。</p><div class=\"profile-links\"><a href=\"https://www.zhihu.com/people/driver-explorer\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>知乎</strong><span>历史博客、技术分享与问答</span><small>访问原站 ↗</small></a><a href=\"https://blog.csdn.net/qq_38145502\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>CSDN</strong><span>技术文章与学习笔记</span><small>访问原站 ↗</small></a><a href=\"https://github.com/WYGNG\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>GitHub</strong><span>开源项目与代码</span><small>访问原站 ↗</small></a><a href=\"https://space.bilibili.com/67069727\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>哔哩哔哩</strong><span>个人视频主页</span><small>访问原站 ↗</small></a><a href=\"https://weibo.com/u/5599347561\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>微博</strong><span>个人动态与生活分享</span><small>访问原站 ↗</small></a></div><h3>联系我</h3><div class=\"profile-links\"><div class=\"contact-card\"><strong>QQ</strong><span>321699849</span><button data-copy-contact=\"321699849\">复制 QQ</button></div><div class=\"contact-card\"><strong>微信</strong><span>wyg__wzy</span><button data-copy-contact=\"wyg__wzy\">复制微信</button></div></div><p id=\"contactStatus\" role=\"status\"></p>";else if(p==="gallery")main.innerHTML="<h2>光影留痕</h2><div class=\"profile-links\"><a href=\"https://space.bilibili.com/67069727\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>哔哩哔哩</strong><span>个人视频主页</span><small>访问原站 ↗</small></a></div><p>相册与视频档案待导入。</p>";else if(p==='memories'){main.innerHTML='<h2>历史上的今天</h2>'+Object.entries(events).filter(([k])=>k.slice(5)===dateKey(now.getFullYear(),now.getMonth()+1,now.getDate()).slice(5)).map(([k,items])=>'<h3>'+esc(k)+'</h3>'+items.map(e=>'<article class="event"><b>'+esc(e.title)+'</b><p>'+esc(e.body)+'</p></article>').join('')).join('')+'<p>仅显示本地已保存记录。</p>'}else main.innerHTML='<h2>'+esc(names[p]||({library:'藏书阁',letters:'寄往未来的信',terms:'二十四节气'}[p]))+'</h2><p>此栏目尚未开放，等待后续开发。</p>';main.focus({preventScroll:true});$("panel").scrollTop=0}
+names.hardware="硬件问道";names.software="软件修研";function page(p){if(document.body.classList.contains("enjoy-scene")) enjoyScene(false);if(p==="family"){location.assign("https://yugang-family.yugang.workers.dev/auth/login");return}if(p==="yearbook")p="life";$("panel").classList.toggle("chronicle",p==="life");$("panel").hidden=false;document.body.classList.add("panel-open");if(p==="life")life();else if(p==="travel")travelPage();else if(p==="hardware"||p==="software")studyPage(p);else if(p==="links"||p==="tools")directoryPage(p);else if(p==="dates")datesPage();else if(p==="weather"||p==="terms")weatherPage();else if(p==="music")music();else if(p==="game")gameHall();else if(p==="blog")main.innerHTML="<h2>技术问道</h2><p>以笔记道，以代码求索。历史文章保留在原平台。</p><div class=\"profile-links\"><a href=\"https://www.zhihu.com/people/driver-explorer\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>知乎</strong><span>历史博客、技术分享与问答</span><small>访问原站 ↗</small></a><a href=\"https://blog.csdn.net/qq_38145502\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>CSDN</strong><span>技术文章与学习笔记</span><small>访问原站 ↗</small></a><a href=\"https://github.com/WYGNG\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>GitHub</strong><span>开源项目与代码</span><small>访问原站 ↗</small></a><a href=\"https://github.com/WYGNG/WYGNG.github.io/tree/backup/legacy/archives\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>鱼缸屋 · 旧站归档</strong><span>旧博客历史存档</span><small>访问原站 ↗</small></a></div>";else if(p==="social")main.innerHTML="<h2>四海知音</h2><p>山河万里，四海相逢。</p><div class=\"profile-links\"><a href=\"https://www.zhihu.com/people/driver-explorer\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>知乎</strong><span>历史博客、技术分享与问答</span><small>访问原站 ↗</small></a><a href=\"https://blog.csdn.net/qq_38145502\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>CSDN</strong><span>技术文章与学习笔记</span><small>访问原站 ↗</small></a><a href=\"https://github.com/WYGNG\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>GitHub</strong><span>开源项目与代码</span><small>访问原站 ↗</small></a><a href=\"https://space.bilibili.com/67069727\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>哔哩哔哩</strong><span>个人视频主页</span><small>访问原站 ↗</small></a><a href=\"https://weibo.com/u/5599347561\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>微博</strong><span>个人动态与生活分享</span><small>访问原站 ↗</small></a></div><h3>联系我</h3><div class=\"profile-links\"><div class=\"contact-card\"><strong>QQ</strong><span>321699849</span><button data-copy-contact=\"321699849\">复制 QQ</button></div><div class=\"contact-card\"><strong>微信</strong><span>wyg__wzy</span><button data-copy-contact=\"wyg__wzy\">复制微信</button></div></div><p id=\"contactStatus\" role=\"status\"></p>";else if(p==="gallery")main.innerHTML="<h2>光影留痕</h2><div class=\"profile-links\"><a href=\"https://space.bilibili.com/67069727\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>哔哩哔哩</strong><span>个人视频主页</span><small>访问原站 ↗</small></a></div><p>相册与视频档案待导入。</p>";else if(p==='memories'){main.innerHTML='<h2>历史上的今天</h2>'+Object.entries(events).filter(([k])=>k.slice(5)===dateKey(now.getFullYear(),now.getMonth()+1,now.getDate()).slice(5)).map(([k,items])=>'<h3>'+esc(k)+'</h3>'+items.map(e=>'<article class="event"><b>'+esc(e.title)+'</b><p>'+esc(e.body)+'</p></article>').join('')).join('')+'<p>仅显示本地已保存记录。</p>'}else main.innerHTML='<h2>'+esc(names[p]||({library:'藏书阁',letters:'寄往未来的信',terms:'二十四节气'}[p]))+'</h2><p>此栏目尚未开放，等待后续开发。</p>';main.focus({preventScroll:true});$("panel").scrollTop=0}
 for(let [id,keys] of [["left",["life","notes","travel","blog","hardware","links"]],["right",["music","game","gallery","family","software","tools"]]])$(id).innerHTML=keys.map(k=>'<button data-page="'+k+'"><span class="nav-symbol" aria-hidden="true">'+({life:'卷',notes:'書',travel:'山',blog:'筆',music:'琴',game:'弈',gallery:'影',family:'家',links:'集',tools:'器',hardware:'芯',software:'碼'}[k])+'</span><span class="nav-copy">'+names[k]+'<small>'+({life:'编年史 · 人生档案',notes:'随笔 · 感悟',travel:'旅行 · 地图',blog:'技术 · 成长',music:'音乐 · 歌单',game:'五子棋 · 对弈',gallery:'相册 · 视频',family:'户型 · 布局',links:'常用网站 · 导航',tools:'在线工具 · 效率',hardware:'芯片 · CPU · 电路',software:'内核 · APP · 系统'}[k])+'</small></span></button>').join("");document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>page(b.dataset.page));
 $("closePanel").onclick=()=>{$("panel").hidden=true;document.body.classList.remove("panel-open")};document.addEventListener("keydown",e=>{if(e.key==="Escape")$("closePanel").click()});
-const scenes=["assets/spring.webp","assets/summer.webp","assets/autumn.webp","assets/winter.webp"],seasonNames=["春 · 桃花入梦","夏 · 碧水青山","秋 · 万山红遍","冬 · 千山暮雪"];let sceneIndex=0,layer=0,auto=true,moving=!matchMedia("(prefers-reduced-motion: reduce)").matches,request=0;
+const scenes=[
+  {file:"spring",label:"春 · 桃花入梦"},
+  {file:"summer",label:"夏 · 碧水青山"},
+  {file:"autumn",label:"秋 · 万山红遍"},
+  {file:"winter",label:"冬 · 千山暮雪"},
+  {file:"shanghai",label:"上海 · 黄浦江",key:"c",focus:.33},
+  {file:"jiuhua",label:"九华 · 天台峰",key:"j",focus:.65},
+  {file:"seaside",label:"海滨 · 未来城",key:"s",focus:.48},
+  {file:"wolonggang",label:"南阳 · 卧龙岗",key:"w",focus:.72}
+];
+const seasonCount=4;
+const motionPreference=matchMedia("(prefers-reduced-motion: reduce)");
+let sceneIndex=0,requestedScene=0,layer=0,auto=true,moving=!motionPreference.matches,request=0;
+const sceneButtons=document.querySelectorAll("[data-season],[data-vista]");
+const sceneNumber=b=>Number(b.dataset.season ?? b.dataset.vista);
 
-function sceneChange(i){let n=(i+scenes.length)%scenes.length,token=++request,img=new Image();img.onload=()=>{if(token!==request)return;let a=$("bgA"),b=$("bgB"),next=layer?a:b,old=layer?b:a;next.style.backgroundImage='url("'+img.src+'")';if(typeof paintLakeside==="function")paintLakeside(next,n);next.classList.add("visible");old.classList.remove("visible");layer=1-layer;sceneIndex=n;document.querySelectorAll("[data-season]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.season===n)));$("sceneLabel").textContent=seasonNames[n]};img.onerror=()=>{if(token===request)$("sceneLabel").textContent="背景加载失败，保留当前场景"};img.src=scenes[n]}
-$("prevScene").onclick=()=>sceneChange(sceneIndex-1);$("nextScene").onclick=()=>sceneChange(sceneIndex+1);$("autoScene").onclick=()=>{auto=!auto;$("autoScene").textContent=auto?"暂停轮播":"自动轮播";$("autoScene").setAttribute("aria-pressed",String(auto))};function motionState(){document.body.classList.toggle("motion-off",!moving);$("motion").textContent=moving?"关闭动效":"开启动效";$("motion").setAttribute("aria-pressed",String(moving))}$("motion").onclick=()=>{moving=!moving;motionState()};motionState();setInterval(()=>{if(auto&&moving&&!document.hidden&&!document.body.classList.contains("weather-follow"))sceneChange(sceneIndex+1)},18000);
+function rotationState() {
+  const pinned=!!scenes[sceneIndex].key;
+  $("autoScene").textContent=pinned?"返回四季":auto?"暂停轮播":"自动轮播";
+  $("autoScene").setAttribute("aria-pressed",String(!pinned && auto));
+}
+function sceneChange(i) {
+  const n=(i+scenes.length)%scenes.length;
+  const scene=scenes[n],token=++request,img=new Image();
+  requestedScene=n;
+  img.onload=()=>{
+    if (token!==request) return;
+    const next=$(layer?"bgA":"bgB"),old=$(layer?"bgB":"bgA");
+    next.style.backgroundImage='url("'+img.src+'")';
+    next.style.backgroundPositionX=((scene.focus ?? .5)*100)+"%";
+    next.replaceChildren();
+    if (!scene.key) paintLakeside(next,n);
+    else if (typeof animateLandscape==="function") animateLandscape(next,n,scene);
+    next.classList.add("visible");
+    old.classList.remove("visible");
+    layer=1-layer;
+    sceneIndex=n;
+    sceneButtons.forEach(b=>b.setAttribute("aria-pressed",String(sceneNumber(b)===n)));
+    $("sceneLabel").textContent=scene.label;
+    $("sceneLabel").title=scene.key?"AI 创作 · "+scene.label:scene.label;
+    rotationState();
+    if (scene.key) {
+      document.body.classList.remove("wx-night","wx-rain","wx-snow","wx-fog","wx-sun");
+    }
+    try {
+      if (scene.key) localStorage.setItem("yugang-vista",scene.key);
+      else localStorage.removeItem("yugang-vista");
+    } catch {}
+  };
+  img.onerror=()=>{
+    if (token!==request) return;
+    requestedScene=sceneIndex;
+    $("sceneLabel").textContent="背景加载失败";
+    if (!$(layer?"bgB":"bgA").childElementCount && n!==0) sceneChange(0);
+  };
+  img.src="assets/"+scene.file+".webp";
+}
+function chooseScene(i) {
+  const n=(i+scenes.length)%scenes.length;
+  if (!scenes[n].key && typeof setWeatherFollow==="function") setWeatherFollow(false);
+  sceneChange(n);
+}
+$("prevScene").onclick=()=>chooseScene(requestedScene-1);
+$("nextScene").onclick=()=>chooseScene(requestedScene+1);
+$("autoScene").onclick=()=>{
+  if (scenes[requestedScene].key) {
+    auto=true;
+    if (typeof applyWeather==="function" && wxFollow && wxLatest) applyWeather(wxLatest,true);
+    else sceneChange(0);
+  } else {
+    auto=!auto;
+    rotationState();
+  }
+};
+sceneButtons.forEach(b=>b.onclick=()=>chooseScene(sceneNumber(b)));
+document.addEventListener("keydown",e=>{
+  if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
+      !$("panel").hidden || e.target.isContentEditable ||
+      e.target.closest?.("input,textarea,select,[role=textbox]")) return;
+  const n=scenes.findIndex(scene=>scene.key===e.key.toLowerCase());
+  if (n<0) return;
+  e.preventDefault();
+  if (!e.repeat) chooseScene(n);
+});
+function motionState() {
+  document.body.classList.toggle("motion-off",!moving);
+  $("motion").textContent=moving?"关闭动效":"开启动效";
+  $("motion").setAttribute("aria-pressed",String(moving));
+}
+$("motion").onclick=()=>{moving=!moving;motionState()};
+motionState();
+setInterval(()=>{
+  if (auto && moving && !scenes[requestedScene].key && !document.hidden && !document.body.classList.contains("weather-follow"))
+    sceneChange((sceneIndex+1)%seasonCount);
+},18000);
 
-sceneChange(0);
+let savedScene;
+try { savedScene=localStorage.getItem("yugang-vista"); } catch {}
+sceneChange(Math.max(0,scenes.findIndex(scene=>scene.key===savedScene)));
 
-$("today").textContent=new Intl.DateTimeFormat("zh-CN",{year:"numeric",month:"long",day:"numeric",weekday:"long"}).format(now);$("prevTrack").onclick=()=>{if(tracks.length){track=(track+tracks.length-1)%tracks.length;play()}};document.querySelectorAll("[data-season]").forEach(b=>b.onclick=()=>{if(typeof setWeatherFollow==="function")setWeatherFollow(false);sceneChange(+b.dataset.season)});
+$("today").textContent=new Intl.DateTimeFormat("zh-CN",{year:"numeric",month:"long",day:"numeric",weekday:"long"}).format(now);$("prevTrack").onclick=()=>{if(tracks.length){track=(track+tracks.length-1)%tracks.length;play()}};
 
 function lunarDate(date,full=false){try{const f=new Intl.DateTimeFormat("zh-CN-u-ca-chinese",{year:"numeric",month:"long",day:"numeric"});const p=f.formatToParts(date);const m=p.find(x=>x.type==="month")?.value||"",d=p.find(x=>x.type==="day")?.value||"",n=Number(d);const digits="一二三四五六七八九十";const day=n>=1&&n<=30?(n<=10?"初"+digits[n-1]:n<20?"十"+digits[n-11]:n===20?"二十":n<30?"廿"+digits[n-21]:"三十"):d;return full?(p.find(x=>x.type==="yearName")?.value||"")+"年 "+m+day:n===1?m:day}catch{return ""}}
 const cities=[{name:"上海",lat:31.23,lon:121.47},{name:"池州",lat:30.66,lon:117.49},{name:"南阳",lat:32.99,lon:112.53}];let city=cities[0];try{const saved=JSON.parse(localStorage.getItem("weather-city"));if(saved&&Number.isFinite(saved.lat)&&Number.isFinite(saved.lon))city=saved}catch{}
@@ -71,7 +164,7 @@ $("enjoyScene").onclick=()=>enjoyScene(!document.body.classList.contains("enjoy-
 document.addEventListener("keydown",e=>{
   if (e.key==="Escape" && document.body.classList.contains("enjoy-scene")) enjoyScene(false);
 });
-matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change",e=>{
+motionPreference.addEventListener("change",e=>{
   moving=!e.matches;
   motionState();
 });

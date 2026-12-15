@@ -1,7 +1,7 @@
 "use strict";
 
-// The four paintings share a 1672 x 941 frame. Coordinates below use a
-// 1000-unit-wide view of that frame, before the browser's center/cover crop.
+// All backgrounds share a 1672 x 941 frame. Coordinates below use a
+// 1000-unit-wide view of that frame, before the browser's cover crop.
 const animateLandscape = (() => {
   const height = 1000*941/1672;
   const seasons = [
@@ -267,7 +267,8 @@ const animateLandscape = (() => {
     canvas.width=Math.round(w*ratio);
     canvas.height=Math.round(h*ratio);
     const scale=Math.max(w/1000,h/height);
-    active.left=(1000-w/scale)/2;
+    active.width=w/scale;
+    active.left=(1000-active.width)*active.focus;
     active.top=(height-h/scale)/2;
     active.scale=scale*ratio;
     paint();
@@ -279,6 +280,20 @@ const animateLandscape = (() => {
     c.resetTransform();
     c.clearRect(0,0,canvas.width,canvas.height);
     c.setTransform(scale,0,0,scale,-left*scale,-top*scale);
+    if (active.vista) {
+      const unit=1672/1000;
+      c.scale(1/unit,1/unit);
+      const elapsed=clock-active.start;
+      const water=(bank,tint,shade,opacity)=>{
+        c.save();
+        c.scale(unit,unit);
+        c.globalAlpha=opacity;
+        waves(c,{tint,shade},bank/unit,elapsed);
+        c.restore();
+      };
+      active.vista(c,elapsed,left*unit,active.width*unit,water,waterfalls);
+      return;
+    }
     const s=seasons[season];
     lake(c,s,season,clock);
     waterfalls(c,s,clock);
@@ -306,13 +321,15 @@ const animateLandscape = (() => {
   document.addEventListener("visibilitychange",sync);
   window.addEventListener("resize",resize);
 
-  return (layer,season)=>{
+  return (layer,season,scene)=>{
+    const vista=scene && typeof vistaPainters!=="undefined" && vistaPainters[scene.key];
+    if (scene && !vista) return;
     const canvas=document.createElement("canvas");
     canvas.className="living-water";
     const c=canvas.getContext("2d");
     if(!c) return;
     layer.prepend(canvas);
-    active={canvas,c,season};
+    active={canvas,c,season,start:clock,focus:scene?.focus ?? .5,vista};
     resize();
     sync();
   };

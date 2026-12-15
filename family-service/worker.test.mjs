@@ -64,15 +64,8 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   assert.deepEqual(await (await call("/api/session",cookie)).json(),{remaining:0});
   clock.mock.restore();
   assert.equal((await call("/auth/login",cookie)).headers.get("location"),"/family.html#shelf");
-  assert.equal((await call("/auth/login?book=journal&mono=0",cookie)).headers.get("location"),"/family.html?mono=0#journal");
-  assert.equal((await call("/auth/login?mono=other",cookie)).headers.get("location"),"/family.html#shelf");
-  const grayLogin=await call("/auth/login?book=reminders&mono=1");
-  const grayParams=new URL(grayLogin.headers.get("location")).searchParams;
-  assert.equal(grayParams.has("mono"),false);
-  challenge=grayParams.get("code_challenge");
-  const grayFlow=grayLogin.headers.get("set-cookie").split(";")[0];
-  const grayAuth=await call(callback+grayParams.get("state"),grayFlow);
-  assert.equal(grayAuth.headers.get("location"),"/family.html?mono=1#reminders");
+  // Older links should keep the selected book without carrying over display preferences.
+  assert.equal((await call("/auth/login?book=journal&mono=1",cookie)).headers.get("location"),"/family.html#journal");
   assert.equal((await call("/auth/login?book=journal",cookie)).headers.get("location"),"/family.html#journal");
   assert.equal((await call("/auth/login?book=reminders",cookie)).headers.get("location"),"/family.html#reminders");
   assert.equal((await call("/auth/login?book=couple",cookie)).headers.get("location"),"/family.html#couple");

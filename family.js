@@ -273,7 +273,7 @@ async function route() {
 $("login").onclick = () => {
   const name = location.hash.slice(1);
   const book = privateViews.includes(name) ? name : volume || "shelf";
-  location.assign(withDisplayMode((cloud ? "" : service)+"/auth/login?book="+book));
+  location.assign((cloud ? "" : service)+"/auth/login?book="+book);
 };
 let authenticated = false, expiry, warning, checkId = 0;
 function lock() {
