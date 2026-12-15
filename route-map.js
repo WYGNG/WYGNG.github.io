@@ -170,13 +170,19 @@ export function measurePath(raw) {
   };
 }
 
-export function mapPlayer(A,map,sheet,{route,service}) {
+export function mapPlayer(A,map,sheet,{route,service,overview=false}) {
   const path=measurePath(service ? service.stops.map(s=>s.slice(1)) : (route.steps||[]).flatMap(step=>step.path||[]));
   if (!path || !A.Marker) return;
+  let trace;
   if (service) {
-    const trace=new A.Polyline({path:path.points,strokeColor:"#a83e26",strokeStyle:"dashed",strokeWeight:4});
-    const stations=path.points.map((position,i)=>new A.Marker({position,anchor:"center",
-      title:service.stops[i][0],content:'<span class="return-station"></span>'}));
+    trace=new A.Polyline({path:path.points,strokeColor:"#a83e26",strokeStyle:"dashed",strokeWeight:4});
+    const stations=path.points.map((position,i)=>{
+      const edge=i===0?"起":i===path.points.length-1?"终":"";
+      const marker=overview && edge
+        ? '<span class="road-end '+(i===0?"origin":"destination")+'">'+edge+'</span>'
+        : '<span class="return-station"></span>';
+      return new A.Marker({position,anchor:"center",zIndex:overview&&edge?220:110,title:service.stops[i][0],content:marker});
+    });
     map.add([trace,...stations]);
     map.setFitView([trace],true,[50,40,50,40]);
   }
@@ -188,6 +194,27 @@ export function mapPlayer(A,map,sheet,{route,service}) {
   bar.innerHTML='<button>播放路线</button><input type="range" min="0" max="1000" value="0" aria-label="地图路线进度"><output aria-live="off"></output><label><input type="checkbox">跟随</label>';
   sheet.append(bar);
   const [play,seek,label]=bar.children,follow=bar.querySelector('[type=checkbox]');
+  const playLabel=overview?"播放示意":"播放路线";
+  play.textContent=playLabel;
+  if (overview) {
+    // City centres are for the illustrated trip only, never for navigation.
+    const picks=document.createElement("nav");
+    picks.className="map-stops";
+    picks.setAttribute("aria-label","查看沿途地点");
+    const add=(label,action)=>{
+      const button=document.createElement("button");
+      button.textContent=label;
+      button.onclick=()=>{pause();follow.checked=false;action();};
+      picks.append(button);
+    };
+    add("全程",()=>map.setFitView([trace],true,[50,40,50,40]));
+    path.points.forEach((position,i)=>{
+      const edge=!i || i===path.points.length-1;
+      add(edge?(!i?"起点":"终点"):service.stops[i][0],()=>map.setZoomAndCenter(edge?16:10,position,true));
+    });
+    sheet.prepend(picks);
+    requestAnimationFrame(()=>map.setFitView([trace],true,[50,40,50,40]));
+  }
   let last=0,frame=0,p=0;
   function paint(value) {
     p=Math.max(0,Math.min(1,value));
@@ -200,7 +227,7 @@ export function mapPlayer(A,map,sheet,{route,service}) {
   }
   function pause() {
     cancelAnimationFrame(frame);frame=0;last=0;
-    play.textContent=p===1?"重新播放":"播放路线";
+    play.textContent=p===1?"重新播放":playLabel;
   }
   function tick(t) {
     if (last && t-last<40) {frame=requestAnimationFrame(tick);return;}
@@ -222,6 +249,5 @@ export function mapPlayer(A,map,sheet,{route,service}) {
   seek.oninput=()=>{paint(+seek.value/1000);pause();};
   document.addEventListener("visibilitychange",pause);
   paint(0);
-  sheet.scrollIntoView({block:"nearest"});
   return ()=>{pause();bar.remove();document.removeEventListener("visibilitychange",pause);};
 }

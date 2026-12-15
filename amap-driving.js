@@ -1,15 +1,7 @@
-import {coordinates,drivingPoints} from "./route-map.js?v=3";
+import {coordinates,drivingPoints} from "./route-map.js?v=4";
 import {validPoint} from "./place-points.js";
 
-// Only known error codes cross the frame boundary. A provider error can include
-// request details, so never echo it or send the full response to the parent.
-function reason(result) {
-  const info=String(result?.info ?? result?.message ?? result ?? "").toUpperCase();
-  if (/INVALID_USER_SCODE|INVALID_USER_SIGNATURE|USERKEY_PLAT_NOMATCH|INVALID_USER_KEY|USER_KEY_RECYCLED|INVALID_USER_DOMAIN|INVALID_USER_IP|INSUFFICIENT_PRIVILEGES|SERVICE_NOT_AVAILABLE|INVALID_PARAMS_KEY|NO_AUTH/.test(info)) return "auth";
-  if (/OVER_LIMIT|QUOTA|TOO_FREQUENT|LIMIT_EXCEEDED/.test(info)) return "quota";
-  if (/TIMEOUT|NETWORK|NOT_SUPPORT|SERVICE_RESPONSE_ERROR/.test(info)) return "network";
-  return "route";
-}
+import {routeIssue as reason} from "./amap-status.js";
 
 function plugin(A,name) {
   return new Promise((resolve,reject)=>{
@@ -96,7 +88,7 @@ export async function planDrive(A,road,pins,onPoints,createMap) {
       points=found.map((r,i)=>r.value ?? points[i]);
       placeError=found.find(r=>r.status==="rejected")?.reason?.message;
     } catch { /* Try the address geocoder next. */ }
-    if (!points.every(Boolean) && !["auth","quota"].includes(placeError)) {
+    if (!points.every(Boolean) && !placeError?.startsWith("auth") && placeError!=="quota") {
       try {
         const Geocoder=await plugin(A,"Geocoder");
         points=await Promise.all(road.map((p,i)=>points[i] || geocode(Geocoder,p)));
@@ -133,9 +125,13 @@ export async function planDrive(A,road,pins,onPoints,createMap) {
     throw Error("route");
   }
   const resolved=drivingPoints(result).map((p,i)=>points[i] ?? p);
+  return {map,route,points:resolved,caption:routeCaption(route)};
+}
+
+export function routeCaption(route) {
   const labels=["高德驾车"];
   if (Number(route.distance)>0) labels.push((route.distance/1000).toFixed(1)+" 公里");
   const mins=Math.ceil(Number(route.time)/60);
   if (mins>0 && Number.isFinite(mins)) labels.push("预计 "+(mins>=60?Math.floor(mins/60)+" 小时 "+mins%60:mins)+" 分钟");
-  return {map,route,points:resolved,caption:labels.join(" · ")};
+  return labels.join(" · ");
 }

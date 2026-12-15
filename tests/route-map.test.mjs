@@ -24,3 +24,14 @@ test("高铁站序衔接上海虹桥及两座到达站，途经点顺序与归�
     assert.equal(names.at(-1)+"站",to.name);
   }
 });
+test("行程示意与长卷共用城市顺序，返程反转，车站接驳只使用两端",()=>{
+  for (const key of ["jiuhua","wolong"]) {
+    const places={start:{name:"甲",city:"甲市"},[key]:{name:"乙",city:"乙市"}};
+    const outward=routeFor(key,"drive",places);
+    const back=routeFor(key,"drive",places,true);
+    assert.deepEqual(outward.legs[0].via,outward.target.drive);
+    assert.deepEqual(back.legs[0].via,outward.legs[0].via.toReversed());
+    assert.deepEqual(back.legs[0].via,back.stops.slice(1,-1).map(s=>s.name));
+    for(const leg of routeFor(key,"rail",places).legs) assert.equal(leg.via,undefined);
+  }
+});

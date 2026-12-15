@@ -281,7 +281,7 @@ async function route() {
     const status = element("p",journey ? "正在展开归途画卷…" : "正在整理家人的日子…",host);
     status.setAttribute("role","status");
     try {
-      const [view,book] = await Promise.all([journey ? import("./homecoming.js?v=6") : import("./family-reminders.js"),api(volume)]);
+      const [view,book] = await Promise.all([journey ? import("./homecoming.js?v=7") : import("./family-reminders.js"),api(volume)]);
       if (token!==request) return;
       if (journey) {
         const root = document.createElement("div");
@@ -298,7 +298,9 @@ async function route() {
             if (token!==request || !authenticated) throw Error("已锁定。");
             book.sha=result.sha;
           } finally { saving=false; }
-        });
+        },book.serverDriving ? (points,signal)=>api("homecoming/drive",{
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({points}),signal
+        }) : null);
         status.remove();
       } else disposeReminders = view.mountReminders(host,book.items);
     } catch {

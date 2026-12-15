@@ -19,6 +19,7 @@ aside h2{margin:0;background:#174740;color:#ffefcf;padding:10px 16px;font:normal
 button{background:var(--teal);color:#fff4d9;border-radius:5px;cursor:pointer}
 .map-playback{padding:0 8px 8px}
 .return-arrow,.return-station{display:block;width:25px;height:25px;background:#a63023;border:2px solid white;box-shadow:0 1px 6px #362b23aa;border-radius:50%}
+.return-arrow{position:relative;pointer-events:none}
 .return-arrow:before{content:'';display:block;position:absolute;inset:4px;background:white;clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}
 .return-station{width:12px;height:12px;background:#08675d}
 .map-playback{display:flex;align-items:center;gap:15px;margin-top:12px;font-size:15px}
@@ -33,3 +34,9 @@ button{background:var(--teal);color:#fff4d9;border-radius:5px;cursor:pointer}
 .pick-road button{padding:7px 12px;color:#174740;background:transparent;border:1px solid var(--rail)}
 .pick-road button[aria-pressed=true]{background:#943e2c;color:#fff1ce}
 .pick-road span{flex:1 1 200px}
+.map-stops{display:flex;gap:5px;align-items:center;justify-content:center;padding:8px 5px;flex-wrap:wrap}
+.map-stops button{font:14px/1.4 KaiTi,STKaiti,serif;border:1px solid var(--rail);color:#16443d;background:#fff9ee;border-radius:4px;padding:6px 12px}
+.map-stops button:first-child,.map-stops button:hover,.map-stops button:focus-visible{color:#fff5da;background:var(--teal)}
+.road-end{display:grid;place-items:center;border-radius:50%;width:29px;height:29px;border:2px solid #fff7df;box-shadow:0 1px 5px #21190d77;color:#fff7df;background:#126256;font:bold 16px KaiTi,serif}
+.road-end.destination{background:#9c3929}
+@media(max-width:420px){.map-stops button{font-size:13px;padding:7px 5px}.map-stops{gap:3px}}

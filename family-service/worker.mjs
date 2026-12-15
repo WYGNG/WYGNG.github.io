@@ -1,3 +1,4 @@
+import {drivingRoute} from "./amap-route.mjs";
 import {validPoint,isShare} from "../place-points.js";
 import {attachShares,resolveShare} from "./amap-share.mjs";
 
@@ -234,21 +235,35 @@ async function handle(req,env) {
   }
   if(pathname==="/api/logout" && req.method==="POST")
     return new Response("{}",{headers:{...headers,"Set-Cookie":cookie("session","",0)}});
+  const drive=pathname==="/api/homecoming/drive";
+  if (drive && req.method!=="POST") return reply({},405);
   const editPoints=pathname==="/api/homecoming/points";
   if (editPoints && req.method!=="PUT") return reply({},405);
-  const book=editPoints?"homecoming":pathname.slice(5);
+  const book=(editPoints || drive)?"homecoming":pathname.slice(5);
   if (!books.includes(book) && book!=="rooms") return reply({},404);
   const session=await readSession(req,env,"session");
   if(!session) return reply({},401);
   const token=session.token;
   const info=await github(token,repo);
   if(!info.ok || (await info.json()).private!==true) return reply({},403);
+  if (drive) {
+    if (!env.AMAP_WEB_SERVICE_KEY) return reply({},404);
+    if (req.headers.get("Content-Type")?.split(";")[0]!=="application/json") return reply({},415);
+    if (Number(req.headers.get("Content-Length"))>512) return reply({},413);
+    const bytes=await req.arrayBuffer();
+    if (bytes.byteLength>512) return reply({},413);
+    let input;
+    try {input=JSON.parse(decoder.decode(bytes));} catch {return reply({},400);}
+    const result=await drivingRoute(env.AMAP_WEB_SERVICE_KEY,input?.points);
+    return result.issue==="points" ? reply({},400) : reply(result);
+  }
   const path=archivePath(book);
   if(book==="home" && req.method==="POST") return prepareImport(token,env.DATA_KEY);
   if(req.method==="GET") {
     if (book==="reminders") return familyReminders(token,env.DATA_KEY);
     const result=await loadBook(token,env.DATA_KEY,book);
     if (result instanceof Response) return result;
+    if (book==="homecoming" && env.AMAP_WEB_SERVICE_KEY) result.serverDriving=true;
     return reply(book==="homecoming" ? await journeyWithShares(token,env.DATA_KEY,result) : result);
   }
   if(book==="reminders" || (book==="homecoming" && !editPoints) || req.method!=="PUT") return reply({},405);
