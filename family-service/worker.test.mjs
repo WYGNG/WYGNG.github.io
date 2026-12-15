@@ -26,7 +26,7 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
       }
       return Response.json({}, {status:transport?200:404});
     }
-    assert.ok(url.includes("/contents/home/archive.enc"));
+    assert.match(url,/\/contents\/(home|couple)\/archive\.enc/);
     if(options.method==="PUT"){
       if(file) return Response.json({}, {status:409});
       file=JSON.parse(options.body).content;
@@ -61,17 +61,22 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   clock.mock.restore();
   assert.equal((await call("/auth/login",cookie)).headers.get("location"),"/family.html#shelf");
   assert.equal((await call("/auth/login?book=journal",cookie)).headers.get("location"),"/family.html#journal");
+  assert.equal((await call("/auth/login?book=couple",cookie)).headers.get("location"),"/family.html#couple");
   assert.equal((await call("/auth/login?book=https://example.com",cookie)).headers.get("location"),"/family.html#shelf");
   assert.ok(!cookie.includes("mock-access-token"));
   assert.equal((await call("/api/home")).status,401);
+  assert.equal((await call("/api/couple")).status,401);
+  assert.equal((await call("/api/couple","","PUT","{}")).status,401);
   assert.equal((await call("/api/home",cookie+"bad")).status,401);
   assert.equal((await call("/api/other",cookie)).status,404);
   privateRepo=false;
   assert.equal((await call("/api/home",cookie)).status,403);
+  assert.equal((await call("/api/couple",cookie)).status,403);
   privateRepo=true;
   const items=[{title:"sample",day:"2026-02-01",body:"private test text",category:"装修",image:""}];
   const payload=JSON.stringify({items,sha:null});
   assert.deepEqual(await (await call("/api/home",cookie)).json(),{items:[],sha:null});
+  assert.equal((await call("/api/couple",cookie)).status,404);
   assert.equal((await call("/api/home",cookie,"PUT",payload,"https://elsewhere.test")).status,403);
   assert.equal((await call("/api/home",cookie,"PUT",payload)).status,200);
   assert.ok(!Buffer.from(file,"base64").toString().includes("private test text"));
@@ -89,15 +94,33 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   const sender=createECDH("prime256v1");
   const point=sender.generateKeys().toString("base64");
   const shared=sender.computeSecret(Buffer.from(transport.point,"base64"));
-  const iv=randomBytes(12);
-  const cipher=createCipheriv("aes-256-gcm",createHash("sha256").update(shared).digest(),iv);
-  cipher.setAAD(Buffer.from("home"));
-  const encrypted=Buffer.concat([iv,cipher.update(JSON.stringify(items)),cipher.final(),cipher.getAuthTag()]);
-  const pack=()=>Buffer.from(["transfer1",point,transport.wrapped,encrypted.toString("base64")].join(".")).toString("base64");
-  file=pack();
+  const pack=(book,rows,corrupt=false)=>{
+    const iv=randomBytes(12);
+    const cipher=createCipheriv("aes-256-gcm",createHash("sha256").update(shared).digest(),iv);
+    cipher.setAAD(Buffer.from(book));
+    const encrypted=Buffer.concat([iv,cipher.update(JSON.stringify(rows)),cipher.final(),cipher.getAuthTag()]);
+    if(corrupt) encrypted[20]^=1;
+    return Buffer.from(["transfer1",point,transport.wrapped,encrypted.toString("base64")].join(".")).toString("base64");
+  };
+  file=pack("home",items);
   assert.deepEqual(await (await call("/api/home",cookie)).json(),{items,sha});
-  encrypted[20]^=1;
-  file=pack();
+  assert.equal((await call("/api/couple",cookie)).status,500);
+  file=pack("home",items,true);
   assert.equal((await call("/api/home",cookie)).status,500);
+  const moments=["love","wedding","birthdayLeft","birthdayRight"].map(kind=>({
+    ...items[0],kind,image:"data:image/webp;base64,YQ=="
+  }));
+  file=pack("couple",moments);
+  const response=await call("/api/couple",cookie);
+  assert.equal(response.headers.get("cache-control"),"no-store");
+  assert.deepEqual(await response.json(),{items:moments,sha});
+  assert.equal((await call("/api/home",cookie)).status,500);
+  assert.equal((await call("/api/couple",cookie,"POST")).status,405);
+  assert.equal((await call("/api/couple",cookie,"PUT",JSON.stringify({items,sha}))).status,400);
+  file=null;
+  const updated=[...moments,...items];
+  assert.equal((await call("/api/couple",cookie,"PUT",JSON.stringify({items:updated,sha}))).status,200);
+  assert.ok(!Buffer.from(file,"base64").toString().includes("private test text"));
+  assert.deepEqual(await (await call("/api/couple",cookie)).json(),{items:updated,sha});
   assert.match((await call("/api/logout",cookie,"POST")).headers.get("set-cookie"),/Max-Age=0/);
 });

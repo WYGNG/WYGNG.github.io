@@ -3,7 +3,8 @@ const $ = id => document.getElementById(id);
 const books = {
   home: ["家庭住宅", "户型图、家具尺寸与装修进度", "添加方案", ["户型图","家具布局","装修记录"], "写下第一份住宅方案，附上图纸，点击图片可放大。"],
   records: ["人生档案", "把重要的日子，按年月收进长卷", "记录经历", ["成长","求学","工作","旅行","纪念"], "从一个值得记住的日子开始，记录会按日期排列。"],
-  journal: ["私人日记", "记下今日所见，留给日后的自己", "写篇日记", ["日常","随笔","心事","读书"], "此卷尚未落笔。今天有什么想记住的事？"]
+  journal: ["私人日记", "记下今日所见，留给日后的自己", "写篇日记", ["日常","随笔","心事","读书"], "此卷尚未落笔。今天有什么想记住的事？"],
+  couple: ["两心记", "一日三餐，四季相伴", "记一件事", ["日常","约会","旅行","心愿","纪念"], "写下第一件想和对方一起记住的小事。"]
 };
 const data = new Map();
 let volume, editing, dirty = false, saving = false, request = 0, temporary = false;
@@ -17,12 +18,88 @@ function element(tag, text, parent) {
   parent.append(node);
   return node;
 }
+// Compare Gregorian calendar dates in China, independently of the device's time zone.
+const dayMs = 86400000;
+function anniversary(day, today) {
+  const start = Date.parse(day);
+  const now = Date.parse(today);
+  const year = new Date(now).getUTCFullYear();
+  const original = new Date(start);
+  const onYear = y => Date.UTC(y,original.getUTCMonth(),original.getUTCDate());
+  const next = start > now ? start : onYear(year) < now ? onYear(year+1) : onYear(year);
+  return {
+    days:(now-start)/dayMs,
+    age:year-original.getUTCFullYear()-Number(onYear(year)>now),
+    until:(next-now)/dayMs,
+    next:new Date(next).toISOString().slice(0,10)
+  };
+}
+let midnight;
+function clearMoments() {
+  clearTimeout(midnight);
+  for (const el of [$("together"),$("moments")]) {
+    el.hidden = true;
+    el.replaceChildren();
+  }
+}
+function renderMoments() {
+  clearMoments();
+  if (!authenticated || volume!=="couple" || !data.has(volume)) return;
+  const items = data.get(volume).items;
+  const local = Date.now()+8*3600000;
+  const today = new Date(local).toISOString().slice(0,10);
+  const events = ["love","wedding","birthdayLeft","birthdayRight"].map(kind => {
+    const item = items.find(row => row.kind===kind);
+    return {...item,...anniversary(item.day,today),birthday:kind.startsWith("birthday")};
+  });
+  const hero = $("together"), panel = $("moments");
+  const photo = element("img","",hero);
+  photo.src = events[0].image;
+  photo.alt = "两人的生肖合影 · AI 创作";
+  const soon = events.reduce((a,b)=>a.until<=b.until ? a : b);
+  const label = soon.title + (soon.birthday ? "的生日" : "");
+  element("p",soon.until ? "距"+label+"还有 "+soon.until+" 天" : "今天是"+label,hero);
+  const cards = element("div","",panel);
+  cards.className = "moment-grid";
+  for (const event of events) {
+    const card = element("div","",cards);
+    card.className = event.birthday ? "birthday" : "anniversary";
+    if (event.birthday) {
+      // Both portraits are in a single encrypted diptych.
+      const frame = element("div","",card);
+      frame.className = "portrait "+event.kind;
+      const img = element("img","",frame);
+      img.src = events[2].image;
+      img.alt = event.body+" · AI 创作";
+    }
+    const text = element("div","",card);
+    const title = element("h3",event.title,text);
+    if (event.birthday) element("span",event.body,title);
+    const date = element("time",event.day.replaceAll("-","."),text);
+    date.dateTime = event.day;
+    if (event.birthday) {
+      element("p",event.age+" 岁 · "+(event.until ? "距生日 "+event.until+" 天" : "生日快乐！"),text);
+    } else {
+      const past = event.days>=0;
+      const line = element("p",past ? (event.kind==="love" ? "相恋 " : "结婚 ") : "还有 ",text);
+      element("b",past ? event.days : event.until,line);
+      line.append(" 天");
+      const caption = event.until ? (past ? "距下一次还有 "+event.until+" 天" : "期待这一天") : "纪念日快乐！";
+      element("small",caption,text);
+    }
+  }
+  element("small","公历 · 北京时间　｜　生肖图为 AI 创作",panel).className="moment-credit";
+  element("h3","相伴日记",panel).className="diary-title";
+  hero.hidden = panel.hidden = false;
+  midnight = setTimeout(renderMoments,dayMs-local%dayMs+100);
+}
 function render() {
   const list = $("entries");
   list.replaceChildren();
   const query = $("filter").value.trim().toLowerCase();
   const items = data.get(volume)?.items || [];
   for (const item of items) {
+    if (volume==="couple" && item.kind) continue;
     if (![item.title,item.body,item.category,item.day].join(" ").toLowerCase().includes(query)) continue;
     const article = element("article","",list);
     const bar = element("div","",article);
@@ -133,10 +210,15 @@ async function route() {
   if (!discard()) return history.replaceState(null,"","#"+volume);
   const token = ++request;
   closeEditor();
-  volume = Object.hasOwn(books,name) ? name : null;
+  clearMoments();
+  $("entries").replaceChildren();
+  $("filter").value = "";
+  if (cloud) data.clear();
+  const locked = name==="couple" && !authenticated;
+  volume = Object.hasOwn(books,name) && !locked ? name : null;
   $("shelf").hidden = !!volume;
   $("book").hidden = !volume;
-  $("notice").textContent = "";
+  $("notice").textContent = locked ? "请先用 GitHub 登录。" : "";
   scrollTo(0,0);
   if (!volume) return;
   const [title,caption,action,categories] = books[volume];
@@ -144,9 +226,7 @@ async function route() {
   $("subtitle").textContent = cloud ? caption : caption+" · 试用内容仅本页可见，刷新后清空";
   $("new").textContent = action;
   $("submit").textContent = cloud ? "保存到私人档案" : "预览本条记录";
-  $("filter").value = "";
   $("category").replaceChildren(...categories.map(c=>new Option(c,c)));
-  $("entries").replaceChildren();
   const cover = document.querySelector('a[href="#'+volume+'"] img');
   $("book").style.setProperty("--cover",'url("'+cover.src+'")');
   $("new").disabled = $("filter").disabled = true;
@@ -155,12 +235,14 @@ async function route() {
     const book = cloud ? await api(volume) : data.get(volume) || {items:[],sha:null};
     if (token !== request) return;
     data.set(volume,book);
+    if (volume==="couple") renderMoments();
     $("new").disabled = $("filter").disabled = false;
     render();
   } catch (e) { if (token===request) show(e.message); }
 }
 $("login").onclick = () => {
-  location.assign((cloud ? "" : service)+"/auth/login?book="+(volume || "shelf"));
+  const book = location.hash==="#couple" ? "couple" : volume || "shelf";
+  location.assign((cloud ? "" : service)+"/auth/login?book="+book);
 };
 let authenticated = false, expiry, warning, checkId = 0;
 function lock() {
@@ -170,6 +252,13 @@ function lock() {
   clearTimeout(expiry);
   clearTimeout(warning);
   data.clear();
+  clearMoments();
+  $("coupleVolume").hidden = true;
+  if (volume==="couple") {
+    $("shelf").hidden = false;
+    $("book").hidden = true;
+    volume = null;
+  }
   closeEditor();
   $("filter").value = "";
   $("entries").replaceChildren();
@@ -191,6 +280,7 @@ async function checkSession() {
       return;
     }
     authenticated = true;
+    $("coupleVolume").hidden = false;
     $("login").hidden = true;
     $("logout").hidden = false;
     $("mode").textContent = "已登录 · 登录满 30 分钟自动锁定，请及时保存";
