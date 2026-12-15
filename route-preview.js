@@ -1,5 +1,5 @@
 import {coordinates,services,mapPlayer} from "./route-map.js?v=3";
-import {planDrive} from "./amap-driving.js";
+import {planDrive} from "./amap-driving.js?v=2";
 
 // This document has no access to family cookies or archives. The parent sends
 // one requested segment without apartment details, never in a URL.

@@ -1,4 +1,4 @@
-import {navigationLink} from "./home-routes.js?v=5";
+import {navigationLink} from "./home-routes.js?v=6";
 import {parsePoint,validPoint} from "./place-points.js";
 
 const mapSite="https://wygng.github.io";
@@ -34,9 +34,10 @@ export function directLink(parent,leg) {
 
 function calibrate(box,leg,save) {
   const ends=[leg.from,leg.to];
+  let pending=true;
   box.innerHTML=`<details class="return-pins">
-    <summary>校准起终点</summary>
-    <p>从高德坐标拾取器复制「经度,纬度」，或粘贴含坐标的高德地点链接。只需填写家庭地点，车站已定位。</p>
+    <summary>调整位置（可选）</summary>
+    <p>已自动使用家庭地址。仅在位置有偏差时，才需要用高德坐标或含坐标的地点链接校准。</p>
     <div class="pin-fields"></div>
     <div class="pin-controls">
       <a href="https://lbs.amap.com/tools/picker" target="_blank" rel="noopener noreferrer">高德坐标拾取器 ↗</a>
@@ -68,7 +69,8 @@ function calibrate(box,leg,save) {
   function changes(points) {
     const patch={};
     inputs.forEach((input,i)=>{
-      if (input && (points[i]?.join(",") || "")!==(ends[i].point?.join(",") || ""))
+      const saved=ends[i].share ? "" : ends[i].point?.join(",") || "";
+      if (input && (points[i]?.join(",") || "")!==saved)
         patch[ends[i].id]=points[i];
     });
     return patch;
@@ -85,7 +87,9 @@ function calibrate(box,leg,save) {
     else note.textContent=changed?"请核对地点。保存后，往返路线可直接打开高德。":"清空已存坐标并保存可取消定位。";
     actions.replaceChildren();
     if (url) external(actions,native?"打开高德导航":"高德网页版",url);
-    else ends.forEach((place,i)=>{
+    else if (!pending) ends.forEach((place,i)=>{
+      if (place.share) return external(actions,"查看"+place.city.replace(/市$/,"")+"分享位置",place.share);
+      if (points[i]) return;
       external(actions,i?"搜索终点":"搜索起点","https://uri.amap.com/search?"+new URLSearchParams({
         keyword:place.name,city:place.city,src:"yugang",callnative:native?"1":"0"
       }));
@@ -106,7 +110,8 @@ function calibrate(box,leg,save) {
     }
   };
   refresh();
-  return (points,picked)=>{
+  return (points,picked,finished=false)=>{
+    if (finished) pending=false;
     if (inputs.some(input=>input?.disabled)) return !!navigationLink(leg,read(),native);
     // Do not clobber a saved pin or a manual edit with a delayed map response.
     inputs.forEach((input,i)=>{
@@ -135,6 +140,7 @@ export function routePreview(root,save) {
     trigger?.setAttribute("aria-expanded","false");
     trigger=null;
     holder.replaceChildren();
+    holder.hidden=false;
     actions.replaceChildren();
     box.replaceChildren();
     status.textContent="";
@@ -166,9 +172,8 @@ export function routePreview(root,save) {
       const message=Object.hasOwn(errors,code)?errors[code]:errors.map;
       if (leg.train) status.textContent=message+" 请在 12306 查看车次与经停站。";
       else {
-        const ready=update();
-        status.textContent=message+(ready?" 可直接打开高德规划路线。":" 可校准地点后直接打开高德。");
-        if (!ready) box.querySelector("details").open=true;
+        const ready=update(null,null,true);
+        status.textContent=message+(ready?" 可直接打开高德规划路线。":" 已保留家庭地址。");
       }
     };
     timeout=setTimeout(()=>fail("frame"),12000);
@@ -177,7 +182,7 @@ export function routePreview(root,save) {
       if (e.data.type==="ready") {
         clearTimeout(timeout);
         // Allow the frame's own SDK, lookup and route timers to offer the map picker first.
-        timeout=setTimeout(()=>fail("network"),42000);
+        timeout=setTimeout(()=>fail("network"),62000);
         const ends=[leg.from,leg.to];
         const plan=leg.train ? {rail:ends.map(p=>p.code)} : {
           road:ends.map(({name,city})=>({keyword:name,city})),
@@ -189,8 +194,11 @@ export function routePreview(root,save) {
       if (e.data.type==="picker" && update) {
         clearTimeout(timeout);
         const reason=Object.hasOwn(errors,e.data.code)?errors[e.data.code]:errors.route;
-        status.textContent=reason+" 可在下方地图选点。";
-        box.querySelector("details").open=true;
+        update(null,null,true);
+        status.textContent=reason+" 已保留家庭地址。";
+        const details=box.querySelector("details");
+        holder.hidden=!details.open;
+        details.ontoggle=()=>{holder.hidden=!details.open;};
         sheet.scrollIntoView({block:"nearest"});
       }
       if (e.data.type==="picked" && update && [0,1].includes(e.data.index) && validPoint(e.data.point)) {
@@ -205,7 +213,7 @@ export function routePreview(root,save) {
       if (e.data.type!=="result" || typeof e.data.caption!=="string") return;
       stop();
       status.textContent=e.data.caption;
-      if (update && !update(e.data.points)) status.textContent+=" · 可校准地点后打开高德。";
+      if (update && !update(e.data.points,null,true)) status.textContent+=" · 高德暂未返回两端坐标。";
       sheet.scrollIntoView({block:"nearest"});
     },{signal:events.signal});
     holder.append(frame);

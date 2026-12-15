@@ -1,5 +1,6 @@
-import {destinations,routeFor,journeyAt,chinaToday,trainLink} from "./home-routes.js?v=5";
-import {routePreview,directLink} from "./family-directions.js";
+import {destinations,routeFor,journeyAt,chinaToday,trainLink} from "./home-routes.js?v=6";
+import {routePreview,directLink} from "./family-directions.js?v=2";
+import {isShare} from "./place-points.js?v=2";
 import {carriage} from "./carriage.js";
 import {drawScroll} from "./home-scroll.js";
 
@@ -174,7 +175,18 @@ export function mountHomecoming(root,places,savePoints) {
     if (reverse) ends.reverse();
     root.querySelectorAll(".return-addresses strong").forEach((node,i)=>{
       const place=ends[i];
-      node.textContent=place.city+place.name+(place.unit?" · "+place.unit:"");
+      const label=place.city+place.name;
+      node.textContent=label;
+      if (isShare(place.share)) {
+        const link=document.createElement("a");
+        link.href=place.share;
+        link.target="_blank";
+        link.rel="noopener noreferrer";
+        link.title="在高德查看分享位置";
+        link.textContent=label+" ↗";
+        node.replaceChildren(link);
+      }
+      if (place.unit) node.append(" · "+place.unit);
     });
     stage.classList.toggle("return-reversed",reverse);
     shown=-1;
