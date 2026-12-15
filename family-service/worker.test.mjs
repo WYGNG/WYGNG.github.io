@@ -7,6 +7,7 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   const key=()=>Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
   const env={ORIGIN:origin,CLIENT_ID:"test",CLIENT_SECRET:"mock",SESSION_KEY:key(),DATA_KEY:key()};
   const sha="b".repeat(40);
+  let transport;
   let owner=0, privateRepo=true, file, tokenCalls=0, challenge;
   t.mock.method(globalThis,"fetch",async(url,options)=>{
     if(url.endsWith("/access_token")){
@@ -18,6 +19,13 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
     assert.equal(options.headers.Authorization,"Bearer mock-access-token");
     if(url.endsWith("/user")) return Response.json({id:owner});
     if(url.endsWith("/WYGNG-private")) return Response.json({private:privateRepo});
+    if(url.includes("/contents/home/import.pub")){
+      if(options.method==="PUT"){
+        transport=JSON.parse(Buffer.from(JSON.parse(options.body).content,"base64").toString());
+        return Response.json({});
+      }
+      return Response.json({}, {status:transport?200:404});
+    }
     assert.ok(url.includes("/contents/home/archive.enc"));
     if(options.method==="PUT"){
       if(file) return Response.json({}, {status:409});
@@ -69,5 +77,27 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   assert.ok(!Buffer.from(file,"base64").toString().includes("private test text"));
   assert.deepEqual(await (await call("/api/home",cookie)).json(),{items,sha});
   assert.equal((await call("/api/home",cookie,"PUT",payload)).status,409);
+  file=Buffer.from("pending1.mock").toString("base64");
+  assert.equal((await call("/api/home",cookie)).status,428);
+  assert.equal((await call("/api/home","","POST")).status,401);
+  assert.equal((await call("/api/home",cookie,"POST",undefined,"https://other.test")).status,403);
+  assert.equal((await call("/api/home",cookie,"POST")).status,200);
+  const first=transport;
+  assert.equal((await call("/api/home",cookie,"POST")).status,200);
+  assert.equal(first,transport);
+  const {createECDH,createHash,createCipheriv,randomBytes}=await import("node:crypto");
+  const sender=createECDH("prime256v1");
+  const point=sender.generateKeys().toString("base64");
+  const shared=sender.computeSecret(Buffer.from(transport.point,"base64"));
+  const iv=randomBytes(12);
+  const cipher=createCipheriv("aes-256-gcm",createHash("sha256").update(shared).digest(),iv);
+  cipher.setAAD(Buffer.from("home"));
+  const encrypted=Buffer.concat([iv,cipher.update(JSON.stringify(items)),cipher.final(),cipher.getAuthTag()]);
+  const pack=()=>Buffer.from(["transfer1",point,transport.wrapped,encrypted.toString("base64")].join(".")).toString("base64");
+  file=pack();
+  assert.deepEqual(await (await call("/api/home",cookie)).json(),{items,sha});
+  encrypted[20]^=1;
+  file=pack();
+  assert.equal((await call("/api/home",cookie)).status,500);
   assert.match((await call("/api/logout",cookie,"POST")).headers.get("set-cookie"),/Max-Age=0/);
 });

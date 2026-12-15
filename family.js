@@ -81,6 +81,10 @@ async function api(path, options = {}) {
     if (authenticated) lock();
     throw Error("请先用 GitHub 登录。");
   }
+  if (response.status === 428 && path === "home" && !options.method) {
+    await api("home",{method:"POST"});
+    throw Error("已准备好接收加密档案。迁移完成后请刷新本页。");
+  }
   if (response.status === 409) throw Error("另一台设备已更新本卷，请保留草稿并刷新。");
   if (!response.ok) throw Error("暂时无法访问私人档案，请检查登录权限和网络。");
   return response.json();
