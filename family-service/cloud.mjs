@@ -33,7 +33,41 @@ function install(slug) {
     '__Host-register=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
 }
 
-// Only this single Durable Object can access the persistent configuration.
+// Public statistics use a separate object ID. The outer worker constructs a
+// fresh request with no visitor headers, URL parameters or family credentials.
+const publicSite="https://wygng.github.io";
+const counterPath="/site-stats";
+async function publicStats(request,env) {
+  if(request.headers.get("Origin")!==publicSite || request.headers.has("cookie") ||
+     request.headers.has("authorization"))return new Response(null,{status:403});
+  const post=request.method==="POST";
+  if(!post && request.method!=="GET")return new Response(null,{status:405});
+  if(post && (request.headers.get("content-type")?.split(";")[0]!=="text/plain" ||
+     request.headers.get("content-length")!=="1"))return new Response(null,{status:400});
+  const bit=post?await request.text():"";
+  if(post && bit!=="0" && bit!=="1")return new Response(null,{status:400});
+  const stub=env.VAULT.get(env.VAULT.idFromName("public-visits-v1"));
+  const clean=new Request(ORIGIN+counterPath,post?{method:"POST",body:bit}:undefined);
+  return stub.fetch(clean);
+}
+async function totals(request,storage) {
+  const post=request.method==="POST";
+  const first=post && (await request.text())==="1";
+  const counts=await storage.transaction(async tx=>{
+    const data=await tx.get("totals") || {views:0,browsers:0,since:null};
+    if(post){
+      data.views++;
+      if(first)data.browsers++;
+      data.since??=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+      await tx.put("totals",data);
+    }
+    return data;
+  });
+  return Response.json(counts,{headers:{"Access-Control-Allow-Origin":publicSite,
+    "Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Vary":"Origin"}});
+}
+
+// Only the family instance can access the persistent configuration.
 // Its HTTP interface never returns the stored keys or GitHub credentials.
 export class FamilyVault {
   constructor(ctx,env={}) {
@@ -43,6 +77,7 @@ export class FamilyVault {
   async fetch(request) {
     const {pathname,searchParams,origin}=new URL(request.url);
     if (origin!==ORIGIN) return page('地址错误',403);
+    if(pathname===counterPath)return totals(request,this.storage);
     const config=await this.storage.get('config');
     if (config) {
       if (pathname==='/setup' || pathname==='/setup/callback') return install(config.slug);
@@ -79,6 +114,7 @@ export class FamilyVault {
 export default {async fetch(request,env) {
   const {origin,pathname}=new URL(request.url);
   if (origin!==ORIGIN) return page('地址错误',403);
+  if(pathname===counterPath)return publicStats(request,env);
   if (pathname==='/' || pathname==='/setup' || pathname==='/setup/callback' ||
       pathname.startsWith('/auth/') || pathname.startsWith('/api/')) {
     try { return await env.VAULT.get(env.VAULT.idFromName('family')).fetch(request); }

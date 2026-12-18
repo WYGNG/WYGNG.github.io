@@ -112,3 +112,7 @@
 
 - Bryan Teoh，Lucky Break（萨克斯 Nicklas Waroff）、Gotta Keep On Movin’、And Just Like That、From Page to Practice，2020 年。
 - Kevin MacLeod，Connecting Rainbows，2015 年。
+
+## 山河足印
+
+全站计数从新版首次访问日开始，未导入旧第三方计数。首页发送一个是否首次计数的标志，不携带账号凭据、日记、查询词或访客编号。独立的计数实例只保存开始日期、总访问量、浏览器估计数。清除浏览器数据或更换设备可能重复计入，禁用本地存储会影响估算。启用 GPC 或 DNT 时仅展示总数。本机访问和日录仍在浏览器本地计算。

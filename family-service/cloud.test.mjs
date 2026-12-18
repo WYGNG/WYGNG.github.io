@@ -43,3 +43,36 @@ test('browser-only installation binds once to the owner and keeps keys private',
   assert.equal((await call('/api/home')).status,401);
   assert.equal((await call('/auth/login')).status,303);
 });
+
+test("public visit totals accept a bit, drop all headers and never touch the family object",async()=>{
+  const map=new Map();
+  const storage={get:async k=>map.get(k),put:async(k,v)=>map.set(k,v),transaction:fn=>fn(storage)};
+  const counter=new FamilyVault({storage});
+  const env={VAULT:{idFromName:x=>x,get:name=>{
+    assert.equal(name,"public-visits-v1");
+    return {fetch:r=>{
+      assert.equal(r.headers.has("referer"),false);
+      assert.equal(r.headers.has("user-agent"),false);
+      assert.equal(new URL(r.url).search,"");
+      return counter.fetch(r);
+    }};
+  }}};
+  const origin="https://wygng.github.io";
+  const call=(bit,headers={})=>cloud.fetch(new Request("https://yugang-family.yugang.workers.dev/site-stats?ignored=yes",{
+    headers:{origin,"User-Agent":"ignored","Content-Length":String(bit?.length||0),...headers},
+    ...(bit===undefined?{}:{method:"POST",body:bit})
+  }),env);
+  assert.equal((await call("1",{origin:"https://other.test"})).status,403);
+  assert.equal((await call("1",{cookie:"session=bad"})).status,403);
+  assert.equal((await call("private")).status,400);
+  assert.equal((await call("x")).status,400);
+  assert.deepEqual(await (await call()).json(),{views:0,browsers:0,since:null});
+  const res=await call("1");
+  assert.equal(res.headers.get("access-control-allow-origin"),origin);
+  assert.equal(res.headers.get("cache-control"),"no-store");
+  const {since}=await res.json();
+  assert.match(since,/^\d{4}-\d{2}-\d{2}$/);
+  await call("0");
+  assert.deepEqual(await (await call()).json(),{views:2,browsers:1,since});
+  assert.deepEqual([...map.keys()],["totals"]);
+});
