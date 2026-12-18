@@ -21,7 +21,7 @@ const errors={
   large:"文档过长，请在飞书查看全文。"
 };
 
-export function openReader(root,row,{active,lock,back,authorize}){
+export function openReader(root,row,{active,lock,back,authorize,refresh}){
   const top=add(root,"div",null,"wiki-bar");
   button(top,"‹ 返回目录",back);
   const tools=add(top,"div",null,"reader-tools");
@@ -64,7 +64,8 @@ export function openReader(root,row,{active,lock,back,authorize}){
       node.replaceChildren();
       add(node,"p",errors[e.message]||"暂时无法读取这部分内容，可打开飞书原文。");
       if(["readAccess","renew"].includes(e.message))button(node,"重新授权",authorize);
-      else if(!["large","stale"].includes(e.message))button(node,"重试",again);
+      else if(e.message==="stale")button(node,"刷新目录",refresh);
+      else if(e.message!=="large")button(node,"重试",again);
     }
     async function image(node,ticket){
       node.textContent="正在载入图片…";

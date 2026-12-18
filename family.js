@@ -312,7 +312,7 @@ async function route() {
     back.href="#shelf";
     const active=()=>token===request && authenticated;
     try {
-      const {mountWiki}=await import("./family-feishu.js?v=4");
+      const {mountWiki}=await import("./family-feishu.js?v=5");
       if (active()) disposeWiki=mountWiki(host,active,lock);
     } catch { if (active()) element("p","界面加载失败，请刷新重试。",host); }
     return;
