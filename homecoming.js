@@ -1,5 +1,5 @@
 import {destinations,routeFor,journeyAt,chinaToday,trainLink} from "./home-routes.js?v=7";
-import {routePreview,directLink} from "./family-directions.js?v=3";
+import {routePreview,directLink} from "./family-directions.js?v=4";
 import {isShare} from "./place-points.js?v=2";
 import {carriage} from "./carriage.js";
 import {drawScroll} from "./home-scroll.js";
@@ -19,7 +19,7 @@ export function mountHomecoming(root,places,savePoints,queryDrive) {
   const find=selector=>root.querySelector(selector);
   root.innerHTML=`
     <div class="return-heading">
-      <h2>回家<small>归途</small></h2>
+      <h2>故里归途<small>回家</small></h2>
       <div class="return-dest" role="group" aria-label="家乡">
         ${Object.entries(destinations).map(([key,d])=>`<button data-target="${key}"><span>${d.region} · </span>${d.name}</button>`).join("")}
       </div>
@@ -66,7 +66,7 @@ export function mountHomecoming(root,places,savePoints,queryDrive) {
           <p></p>
         </details>
       </section>
-      <div class="return-note"><span></span><a href="#shelf">家庭空间 →</a></div>
+      <div class="return-note"><span></span><a href="#shelf">灯火可亲 →</a></div>
     </div>`;
   const notice=find(".return-saved");
   const preview=routePreview(root,async patch=>{

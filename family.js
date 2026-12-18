@@ -1,9 +1,9 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const books = {
-  home: ["家庭住宅", "户型图、家具尺寸与装修进度", "添加方案", ["户型图","家具布局","装修记录"], "写下第一份住宅方案，附上图纸，点击图片可放大。"],
+  home: ["安居图志", "户型图、家具尺寸与装修进度", "添加方案", ["户型图","家具布局","装修记录"], "写下第一份住宅方案，附上图纸，点击图片可放大。"],
   records: ["人生档案", "把重要的日子，按年月收进长卷", "记录经历", ["成长","求学","工作","旅行","纪念"], "从一个值得记住的日子开始，记录会按日期排列。"],
-  journal: ["私人日记", "记下今日所见，留给日后的自己", "写篇日记", ["日常","随笔","心事","读书"], "此卷尚未落笔。今天有什么想记住的事？"],
+  journal: ["灯下小记", "记下今日所见，留给日后的自己", "写篇日记", ["日常","随笔","心事","读书"], "此卷尚未落笔。今天有什么想记住的事？"],
   couple: ["两心记", "一日三餐，四季相伴", "记一件事", ["日常","约会","旅行","心愿","纪念"], "写下第一件想和对方一起记住的小事。"]
 };
 const data = new Map();
@@ -18,7 +18,7 @@ function element(tag, text, parent) {
   parent.append(node);
   return node;
 }
-const privateViews = ["feishu","days","couple","reminders","homecoming","albums"];
+const privateViews = [...Object.keys(books),"commute","feishu","days","reminders","homecoming","albums"];
 let calendar, midnight, disposeStage, disposeReminders, disposeRooms, disposeJourney, disposeAlbums;
 let disposeWiki, dayTimer;
 function clearMoments() {
@@ -34,6 +34,8 @@ function clearMoments() {
   $("albums").hidden=true;
   disposeJourney?.();
   disposeJourney=undefined;
+  $("commute").hidden=true;
+  $("commute").replaceChildren();
   $("homecoming").hidden=true;
   $("homecoming").replaceChildren();
   disposeRooms?.();
@@ -190,7 +192,7 @@ async function api(path, options = {}) {
     if (authenticated) lock();
     throw Error("请先用 GitHub 登录。");
   }
-  if (response.status === 403 && (path.startsWith("albums") || path==="days")) {
+  if (response.status === 403 && authenticated) {
     lock();
     throw Error("访问权限已失效。");
   }
@@ -293,7 +295,7 @@ async function route() {
   $("filter").value = "";
   if (cloud) data.clear();
   const locked = privateViews.includes(name) && !authenticated;
-  const standalone = name==="feishu" || name==="reminders" || name==="homecoming" || name==="albums";
+  const standalone = name==="commute" || name==="feishu" || name==="reminders" || name==="homecoming" || name==="albums";
   volume = (Object.hasOwn(books,name) || standalone) && !locked ? name : null;
   $("shelf").hidden = !!volume;
   $("book").hidden = !volume || standalone;
@@ -306,11 +308,11 @@ async function route() {
   if (volume==="feishu") {
     const host=$("feishu");
     host.hidden=false;
-    const back=element("a","‹　家庭空间",host);
+    const back=element("a","‹　灯火可亲",host);
     back.href="#shelf";
     const active=()=>token===request && authenticated;
     try {
-      const {mountWiki}=await import("./family-feishu.js?v=2");
+      const {mountWiki}=await import("./family-feishu.js?v=3");
       if (active()) disposeWiki=mountWiki(host,active,lock);
     } catch { if (active()) element("p","界面加载失败，请刷新重试。",host); }
     return;
@@ -318,13 +320,13 @@ async function route() {
   if (volume==="albums") {
     const host=$("albums");
     host.hidden=false;
-    const back=element("a","‹　家庭空间",host);
+    const back=element("a","‹　灯火可亲",host);
     back.href="#shelf";
     const status=element("p","正在展开相簿…",host);
     status.setAttribute("role","status");
     const active=()=>token===request && authenticated;
     try {
-      const [view,book]=await Promise.all([import("./family-albums.js?v=3"),api("albums")]);
+      const [view,book]=await Promise.all([import("./family-albums.js?v=4"),api("albums")]);
       if (!active()) return;
       host.replaceChildren();
       disposeAlbums=view.mountAlbums(host,book,{
@@ -352,45 +354,49 @@ async function route() {
     return;
   }
   if (standalone) {
-    const journey = volume==="homecoming";
+    const commute=volume==="commute", journey = commute || volume==="homecoming";
     const host = $(volume);
     host.hidden = false;
-    const back = element("a","‹　家庭空间",host);
+    const back = element("a","‹　灯火可亲",host);
     back.href = "#shelf";
-    const status = element("p",journey ? "正在展开归途画卷…" : "正在整理家人的日子…",host);
+    const status = element("p",commute ? "正在展开通勤画卷…" : journey ? "正在展开归途画卷…" : "正在整理家人的日子…",host);
     status.setAttribute("role","status");
     try {
-      const [view,book] = await Promise.all([journey ? import("./homecoming.js?v=7") : import("./family-reminders.js"),api(volume)]);
+      const [view,book] = await Promise.all([commute ? import("./commute.js") : journey ? import("./homecoming.js?v=8") : import("./family-reminders.js?v=2"),api(volume)]);
       if (token!==request) return;
       if (journey) {
         const root = document.createElement("div");
         root.id = "returnTrip";
         host.append(root);
-        disposeJourney = view.mountHomecoming(root,book.items,async points=>{
+        const mount=commute ? view.mountCommute : view.mountHomecoming;
+        disposeJourney = mount(root,book.items,async points=>{
           if (token!==request || !authenticated || saving) throw Error("登录已失效。");
           saving=true;
           try {
-            const result=await api("homecoming/points",{
+            const result=await api(commute?"commute/points":"homecoming/points",{
               method:"PUT",headers:{"Content-Type":"application/json"},
               body:JSON.stringify({sha:book.sha,points})
             });
             if (token!==request || !authenticated) throw Error("已锁定。");
             book.sha=result.sha;
           } finally { saving=false; }
-        },book.serverDriving ? (points,signal)=>api("homecoming/drive",{
-          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({points}),signal
+        },book.serverDriving ? (points,signal,mode)=>api("homecoming/drive",{
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({points,mode}),signal
+        }) : null,commute ? (office,signal)=>api("commute/locate",{
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({office}),signal
         }) : null);
         status.remove();
       } else disposeReminders = view.mountReminders(host,book.items);
     } catch {
       if (token===request) {
         if (journey) $("returnTrip")?.remove();
-        status.textContent = journey ? "暂时无法载入回家路线，请刷新重试。" : "暂时无法载入家庭提醒，请刷新重试。";
+        status.textContent = commute ? "暂时无法载入通勤信息，请刷新重试。" : journey ? "暂时无法载入回家路线，请刷新重试。" : "暂时无法载入家庭提醒，请刷新重试。";
       }
     }
     return;
   }
   const [title,caption,action,categories] = books[volume];
+  $("archiveLink").hidden=volume!=="journal";
   $("bookTitle").textContent = title;
   $("subtitle").textContent = cloud ? caption : caption+" · 试用内容仅本页可见，刷新后清空";
   $("new").textContent = action;
@@ -426,7 +432,9 @@ function lock() {
   clearTimeout(warning);
   data.clear();
   clearMoments();
-  $("feishuLink").hidden = $("albumsLink").hidden = $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = true;
+  $("vaultShelf").hidden=true;
+  $("vaultCover").hidden=false;
+  $("archiveLink").hidden=true;
   if (privateViews.includes(volume)) {
     $("shelf").hidden = false;
     $("book").hidden = true;
@@ -454,7 +462,8 @@ async function checkSession() {
     }
     authenticated = true;
     if(!document.hidden)document.documentElement.classList.remove("privacy-cover");
-    $("feishuLink").hidden = $("albumsLink").hidden = $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = false;
+    $("vaultShelf").hidden=false;
+    $("vaultCover").hidden=true;
     $("login").hidden = true;
     $("logout").hidden = false;
     $("mode").textContent = "已登录 · 登录满 30 分钟自动锁定，请及时保存";
@@ -467,8 +476,7 @@ async function checkSession() {
     expiry = setTimeout(lock, remaining);
   } catch {
     if (id !== checkId) return;
-    if (authenticated && (volume==="albums" || volume==="commute" || volume==="feishu")) lock();
-    if (authenticated) return;
+    if (authenticated) lock();
     $("notice").textContent = "无法确认登录状态，请检查网络后刷新。";
   }
 }
@@ -486,7 +494,7 @@ if (cloud) {
   };
   document.addEventListener("visibilitychange",()=>{
     if (!authenticated) return;
-    if(document.hidden && (volume==="albums" || volume==="commute")){
+    if(document.hidden){
       document.documentElement.classList.add("privacy-cover");
       document.querySelectorAll("#albums video").forEach(v=>v.pause());
     }

@@ -44,14 +44,14 @@ export function mountAlbums(host,book,access) {
   // Static markup only. All archive-provided strings go through DOM text or value.
   host.innerHTML=`
     <div class="album-hero">
-      <div class="album-line"><a href="#shelf">‹　家庭空间</a><a href="https://wygng.github.io/#life">回到人生如梦 ↗</a></div>
+      <div class="album-line"><a href="#shelf">‹　灯火可亲</a><a href="https://wygng.github.io/#life">回到人生如梦 ↗</a></div>
       <h2>流年相簿<span class="date-seal">私藏</span></h2>
       <div class="album-line"><p class="album-totals"></p><button class="album-add">＋ 新建相册</button></div>
     </div>
     <div class="album-paper">
       <div class="album-line chapter-picker">
         <label>人生十卷　<select aria-label="按人生阶段筛选"></select></label>
-        <a href="#feishu">个人记录 · 飞书 ↗</a>
+        <a href="#feishu">云笺拾录 · 飞书 ↗</a>
       </div>
       <p class="album-foot chapter-hint" hidden></p>
       <section class="drive" aria-label="OneDrive 云端相册"></section>

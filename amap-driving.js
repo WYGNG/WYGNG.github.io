@@ -128,10 +128,61 @@ export async function planDrive(A,road,pins,onPoints,createMap) {
   return {map,route,points:resolved,caption:routeCaption(route)};
 }
 
-export function routeCaption(route) {
-  const labels=["高德驾车"];
+export function routeCaption(route,label="高德驾车") {
+  const labels=[label];
   if (Number(route.distance)>0) labels.push((route.distance/1000).toFixed(1)+" 公里");
   const mins=Math.ceil(Number(route.time)/60);
   if (mins>0 && Number.isFinite(mins)) labels.push("预计 "+(mins>=60?Math.floor(mins/60)+" 小时 "+mins%60:mins)+" 分钟");
   return labels.join(" · ");
+}
+
+// Only an all-walking/subway plan qualifies. Keep buses and generic cycling
+// separate from the two requested travel modes.
+export function subwayPlan(plans) {
+  for(const plan of plans||[]) {
+    const segments=plan.segments;
+    if(!Array.isArray(segments) || !segments.length)continue;
+    let subway=false;
+    const steps=[];
+    for(const part of segments) {
+      const line=part.transit?.lines?.[0];
+      const rail=part.transit_mode==="SUBWAY" || /地铁|轨道交通/.test(line?.name);
+      if(!rail && part.transit_mode!=="WALK")break;
+      subway ||= rail;
+      const path=(part.path||line?.path||part.transit?.path||[]).map(coordinates);
+      if(!path.length || !path.every(validPoint))break;
+      const instruction=rail ? [line?.name || "地铁",line?.on_station?.name,line?.off_station?.name].filter(Boolean).join(" · ")
+        : "步行"+(Number(part.distance)>0?" "+Math.round(part.distance)+" 米":"");
+      steps.push({path,instruction});
+    }
+    if(subway && steps.length===segments.length)return {steps,distance:plan.distance,time:plan.time};
+  }
+  return null;
+}
+
+export async function planLocal(A,mode,road,pins,onPoints) {
+  const points=pins.slice();
+  if(!points.every(validPoint)){
+    const Search=await plugin(A,"PlaceSearch");
+    const results=await Promise.allSettled(road.map((place,i)=>points[i] || resolvePlace(Search,place)));
+    results.forEach((r,i)=>{if(validPoint(r.value))points[i]=r.value});
+  }
+  onPoints(points);
+  if(!points.every(validPoint))throw Error(points[0]?"end":points[1]?"start":"both");
+  const metro=mode==="metro";
+  const Planner=await plugin(A,metro?"Transfer":"Riding");
+  const planner=new Planner(metro?{city:road[0].city,nightflag:false}:{});
+  const {state,result}=await requestRoute(A,planner,road,points);
+  if(state!=="complete")throw Error(reason(result));
+  if(metro){
+    const route=subwayPlan(result.plans);
+    if(!route)throw Error("route");
+    return {route,label:"地铁与步行"};
+  }
+  const raw=result.routes?.[0];
+  const steps=(raw?.rides||raw?.steps||[]).map(step=>({
+    path:(step.path||[]).map(coordinates),instruction:step.instruction
+  }));
+  if(!steps.length || steps.some(s=>!s.path.length || !s.path.every(validPoint)))throw Error("route");
+  return {route:{steps,distance:raw.distance,time:raw.time},label:"普通骑行参考 · 电动车请在高德确认限行"};
 }

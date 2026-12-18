@@ -1,5 +1,5 @@
 import {issues} from "./amap-status.js";
-import {navigationLink} from "./home-routes.js?v=7";
+import {navigationLink} from "./home-routes.js?v=8";
 import {parsePoint,validPoint} from "./place-points.js";
 
 const mapSite="https://wygng.github.io";
@@ -7,7 +7,7 @@ const native=navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod/i.test
 const errors={
   frame:"地图预览页未能加载。",
   sdk:"高德地图脚本未能加载。",
-  plugin:"高德驾车组件未能加载。",
+  plugin:"高德路线组件未能加载。",
   ...issues,
   start:"高德未能确定起点。",
   end:"高德未能确定终点。",
@@ -41,7 +41,7 @@ function calibrate(box,leg,save) {
       <a href="https://lbs.amap.com/tools/picker" target="_blank" rel="noopener noreferrer">高德坐标拾取器 ↗</a>
       <button type="button" disabled>加密保存</button>
     </div>
-    <small role="status">确认地点后可保存到家庭空间，往返路线共用。清空已存坐标并保存可取消定位。</small>
+    <small role="status">确认地点后可保存到灯火可亲，往返路线共用。清空已存坐标并保存可取消定位。</small>
   </details>`;
   const fields=box.querySelector(".pin-fields");
   const button=box.querySelector("button"),note=box.querySelector("small");
@@ -161,9 +161,11 @@ export function routePreview(root,save,queryDrive) {
     button.setAttribute("aria-expanded","true");
     sheet.hidden=false;
     const update=leg.train ? null : calibrate(box,leg,save);
-    status.textContent=leg.train?"正在展开高铁站序…":"正在查询高德驾车路线…";
+    const mode=leg.mode||"car";
+    const title=mode==="metro"?"地铁与步行":mode==="ride"?"电动车":"驾车";
+    status.textContent=leg.train?"正在展开高铁站序…":"正在查询高德"+title+"路线…";
     const frame=document.createElement("iframe");
-    frame.title=leg.train?"参考站序":"高德驾车路线与分段指引";
+    frame.title=leg.train?"参考站序":"高德"+title+"路线与分段指引";
     frame.referrerPolicy="no-referrer";
     frame.sandbox="allow-scripts allow-same-origin";
     frame.src=mapSite+"/route-preview.html";
@@ -191,11 +193,11 @@ export function routePreview(root,save,queryDrive) {
         const ends=[leg.from,leg.to];
         const plan=leg.train ? {rail:ends.map(p=>p.code)} : {
           road:ends.map(({name,city})=>({keyword:name,city})),
-          pins:ends.map(p=>p.point ?? null),fixed:ends.map(p=>!!p.code),via:leg.via ?? []
+          mode,pins:ends.map(p=>p.point ?? null),fixed:ends.map(p=>!!p.code),via:leg.via ?? []
         };
-        if (!leg.train && queryDrive && plan.pins.every(validPoint)) {
+        if (!leg.train && mode!=="metro" && queryDrive && plan.pins.every(validPoint)) {
           try {
-            const answer=await queryDrive(plan.pins,signal);
+            const answer=await queryDrive(plan.pins,signal,mode);
             if (answer?.route) plan.serverRoute=answer.route;
             else if (Object.hasOwn(issues,answer?.issue)) plan.serverIssue=answer.issue;
           } catch {plan.serverIssue="network";}

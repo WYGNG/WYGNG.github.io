@@ -11,7 +11,7 @@ import {attachShares,resolveShare} from "./amap-share.mjs";
 // A GitHub App installed only on the private repository issues user access tokens.
 const repo = "https://api.github.com/repos/WYGNG/WYGNG-private";
 const owner = 36793022;
-const books = ["home","records","journal","couple","reminders","homecoming","albums"];
+const books = ["home","records","journal","couple","reminders","homecoming","commute","albums"];
 async function github(token,url,options={}) {
   return fetch(url,{redirect:"manual",...options,headers:{
     Authorization:"Bearer "+token,"User-Agent":"yugang-family",
@@ -60,13 +60,14 @@ function hasMoments(items) {
   ));
 }
 function archivePath(book) {
+  if (book==="commute") return repo+"/contents/home/commute.enc";
   if (book==="homecoming") return repo+"/contents/home/journey.enc";
   return repo+"/contents/"+(book==="rooms" ? "home/rooms.enc" : book+"/archive.enc");
 }
 async function loadBook(token,secret,book) {
   const path=archivePath(book);
   const file=await github(token,path+"?ref=main");
-  if(file.status===404) return ["couple","reminders","rooms","homecoming","albums"].includes(book) ? reply({},404) : {items:[],sha:null};
+  if(file.status===404) return ["couple","reminders","rooms","homecoming","commute","albums"].includes(book) ? reply({},404) : {items:[],sha:null};
   if(!file.ok) return reply({},502);
   const {sha,size,content}=await file.json();
   if(size>9*1024*1024 || !/^[a-f0-9]{40}$/.test(sha)) return reply({},422);
@@ -79,7 +80,7 @@ async function loadBook(token,secret,book) {
     encrypted=await blob.text();
   }
   if(book==="home" && encrypted.startsWith("pending1.")) return reply({pending:true},428);
-  const items = ["home","couple","reminders","rooms","homecoming","albums"].includes(book) && encrypted.startsWith("transfer1.")
+  const items = ["home","couple","reminders","rooms","homecoming","commute","albums"].includes(book) && encrypted.startsWith("transfer1.")
     ? await readImport(secret,encrypted,book)
     : await crypt(secret,book,encrypted,true);
   if(book==="couple" && !hasMoments(items)) return reply({},422);
@@ -87,7 +88,7 @@ async function loadBook(token,secret,book) {
 }
 // Keep share imports separate from the editable archive. Neither a newly
 // imported link nor a failed lookup can overwrite a manually saved point.
-async function journeyWithShares(token,secret,book) {
+async function journeyWithShares(token,secret,book,ids=["start","jiuhua","wolong"]) {
   try {
     const file=await github(token,repo+"/contents/home/route-shares.enc?ref=main");
     if (!file.ok) return book;
@@ -96,14 +97,42 @@ async function journeyWithShares(token,secret,book) {
     const envelope=decoder.decode(unbase(content));
     if (!envelope.startsWith("transfer1.")) return book;
     const links=await readImport(secret,envelope,"route-shares");
-    const ids=["start","jiuhua","wolong"].filter(id=>book.items[id] &&
+    const missing=ids.filter(id=>book.items[id] &&
       isShare(links[id]) && !validPoint(book.items[id].point));
-    const entries=await Promise.all(ids.map(async id=>({
+    const entries=await Promise.all(missing.map(async id=>({
       id,link:links[id],point:await resolveShare(links[id])
     })));
     attachShares(book.items,entries);
   } catch { /* Optional supplement. Preserve existing addresses on any failure. */ }
   return book;
+}
+// Resolve links only on an explicit map request. Neither the browser nor
+// AMap receives another household member's trip or a postal address here.
+async function locateCommute(req,token,secret) {
+  if(req.method!=="POST")return reply({},405);
+  if(req.headers.get("content-type")?.split(";")[0]!=="application/json")return reply({},415);
+  if(Number(req.headers.get("content-length"))>128)return reply({},413);
+  const text=await req.text();
+  if(text.length>128)return reply({},413);
+  let office;
+  try{office=JSON.parse(text).office}catch{return reply({},400)}
+  if(!["mine","partner"].includes(office))return reply({},400);
+  const book=await loadBook(token,secret,"commute");
+  if(book instanceof Response)return book;
+  const {start,[office]:work}=book.items;
+  async function homePin(){
+    if(validPoint(start.point))return start.point;
+    const saved=await loadBook(token,secret,"homecoming");
+    if(saved instanceof Response)return null;
+    const {items}=await journeyWithShares(token,secret,saved,["start"]);
+    return items.start?.point || items.start?.sharePoint || null;
+  }
+  const other=book.items[office==="mine"?"partner":"mine"];
+  const [home,workPoint]=await Promise.all([homePin(), validPoint(work.point) ? work.point :
+    resolveShare(work.share,other.match)]);
+  // Same-city sanity check only. Never supply a city centre as a fallback.
+  const local=p=>validPoint(p) && p[0]>=120.8 && p[0]<=122.2 && p[1]>=30.6 && p[1]<=31.9 ? p : null;
+  return reply({start:local(home),[office]:local(workPoint)});
 }
 async function familyReminders(token,secret) {
   // Read-only view: include only named dates, never diary entries or portraits.
@@ -133,13 +162,14 @@ async function changeRoom(token,secret,input) {
 }
 // Only the coordinates for explicitly selected home locations can change.
 // Keep names, unit numbers and the other places from the authenticated file.
-async function changePoints(token,secret,input) {
+async function changePoints(token,secret,input,book) {
+  const ids=book==="commute"?["start","mine","partner"]:["start","jiuhua","wolong"];
   const {sha,points}=input;
   if (typeof sha!=="string" || !/^[a-f0-9]{40}$/.test(sha) ||
       !points || typeof points!=="object" || Array.isArray(points) ||
       !Object.keys(points).length || !Object.entries(points).every(([id,p])=>
-        ["start","jiuhua","wolong"].includes(id) && (p===null || validPoint(p)))) return reply({},400);
-  const current=await loadBook(token,secret,"homecoming");
+        ids.includes(id) && (p===null || validPoint(p)))) return reply({},400);
+  const current=await loadBook(token,secret,book);
   if (current instanceof Response) return current;
   if (current.sha!==sha) return reply({},409);
   for (const [id,point] of Object.entries(points)) {
@@ -282,19 +312,22 @@ async function handle(req,env) {
   }
   const drive=pathname==="/api/homecoming/drive";
   if (drive && req.method!=="POST") return reply({},405);
-  const editPoints=pathname==="/api/homecoming/points";
+  const locate=pathname==="/api/commute/locate";
+  const commuteEdit=pathname==="/api/commute/points";
+  const editPoints=commuteEdit || pathname==="/api/homecoming/points";
   if (editPoints && req.method!=="PUT") return reply({},405);
   const photos=pathname.match(/^\/api\/albums\/(L[0-9]{4})\/photos$/);
   const microsoft=pathname==="/auth/onedrive/callback" || pathname==="/api/onedrive" || pathname.startsWith("/api/onedrive/");
   const wiki=pathname==="/api/feishu";
   const days=pathname==="/api/days";
-  const book=photos||microsoft?"albums":(editPoints || drive)?"homecoming":pathname.slice(5);
+  const book=photos||microsoft?"albums":(locate || commuteEdit)?"commute":(editPoints || drive)?"homecoming":pathname.slice(5);
   if (!wiki && !days && !books.includes(book) && book!=="rooms") return reply({},404);
   const session=await readSession(req,env,"session");
   if(!session) return reply({},401);
   const token=session.token;
   const info=await github(token,repo);
   if(!info.ok || (await info.json()).private!==true) return reply({},403);
+  if (locate) return locateCommute(req,token,env.DATA_KEY);
   if (wiki) return feishu(req,env,session);
   if (days) {
     if (req.method!=="GET") return reply({},405);
@@ -314,7 +347,7 @@ async function handle(req,env) {
     if (bytes.byteLength>512) return reply({},413);
     let input;
     try {input=JSON.parse(decoder.decode(bytes));} catch {return reply({},400);}
-    const result=await drivingRoute(env.AMAP_WEB_SERVICE_KEY,input?.points);
+    const result=await drivingRoute(env.AMAP_WEB_SERVICE_KEY,input?.points,input?.mode);
     return result.issue==="points" ? reply({},400) : reply(result);
   }
   const path=archivePath(book);
@@ -323,10 +356,10 @@ async function handle(req,env) {
     if (book==="reminders") return familyReminders(token,env.DATA_KEY);
     const result=await loadBook(token,env.DATA_KEY,book);
     if (result instanceof Response) return result;
-    if (book==="homecoming" && env.AMAP_WEB_SERVICE_KEY) result.serverDriving=true;
+    if (["commute","homecoming"].includes(book) && env.AMAP_WEB_SERVICE_KEY) result.serverDriving=true;
     return reply(book==="homecoming" ? await journeyWithShares(token,env.DATA_KEY,result) : result);
   }
-  if(book==="reminders" || (book==="homecoming" && !editPoints) || req.method!=="PUT") return reply({},405);
+  if(book==="reminders" || (["commute","homecoming"].includes(book) && !editPoints) || req.method!=="PUT") return reply({},405);
   if(!req.headers.get("Content-Type")?.startsWith("application/json")) return reply({},415);
   const limit=editPoints?1024:book==="rooms"?65536:6*1024*1024;
   if(Number(req.headers.get("Content-Length"))>limit) return reply({},413);
@@ -336,7 +369,7 @@ async function handle(req,env) {
   try { input=JSON.parse(decoder.decode(bytes)); } catch { return reply({},400); }
   if (!input || typeof input!=="object") return reply({},400);
   const {sha}=input;
-  const items=editPoints ? await changePoints(token,env.DATA_KEY,input)
+  const items=editPoints ? await changePoints(token,env.DATA_KEY,input,book)
     : book==="rooms" ? await changeRoom(token,env.DATA_KEY,input) : input.items;
   if (items instanceof Response) return items;
   if(!editPoints && book!=="rooms" && (!Array.isArray(items) || !items.every(row=>row &&

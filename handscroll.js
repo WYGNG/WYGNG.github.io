@@ -1,5 +1,5 @@
 import {loadAtlas,sketchAtlas} from "./atlas.js?v=4";
-import {cover,passage,town} from "./life-scroll.js?v=3";
+import {cover,passage,town} from "./life-scroll.js?v=4";
 import {recommend} from "./music.js?v=5";
 import {civilDay,daysSince,seasonOf,travelMemories} from "./handscroll-data.js";
 
@@ -300,4 +300,4 @@ fetch("assets/selection/articles.json").then(response=>{
       make("code",make("pre",readerBody),post.code);
     };
   }
-}).catch(()=>{ $("essayList").textContent="文章暂时无法载入，可从技术问道进入旧站归档。"; });
+}).catch(()=>{ $("essayList").textContent="文章暂时无法载入，可从格物探微进入旧站归档。"; });

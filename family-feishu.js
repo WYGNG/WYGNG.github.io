@@ -28,8 +28,8 @@ function button(parent,title,click) {
 }
 export function mountWiki(host,active,lock) {
   const head=add(host,"div","","wiki-head");
-  add(head,"h2","个人记录");
-  add(head,"p","飞书 · Life　／　选择标题打开原文");
+  add(head,"h2","云笺拾录");
+  add(head,"p","个人记录 · 飞书 Life　／　选择标题打开原文");
   link(head,"前往飞书知识库 ↗","https://my.feishu.cn/wiki/");
   const body=add(host,"div","","wiki-body");
   const status=add(body,"p","","wiki-status");

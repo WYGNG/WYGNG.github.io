@@ -25,7 +25,7 @@ const hosts=new Set(["surl.amap.com","wb.amap.com","uri.amap.com","m.amap.com","
 
 // Only resolve links from the authenticated, encrypted supplement. No client
 // URL, cookies, GitHub credentials, building numbers or referrers go to AMap.
-export async function resolveShare(link) {
+export async function resolveShare(link,conflictingName) {
   if (!isShare(link)) return null;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3200);
@@ -41,7 +41,18 @@ export async function resolveShare(link) {
           !["https:","http:"].includes(url.protocol)) return null;
       url.protocol="https:";
       const point=sharePoint(url);
-      if (point) return point;
+      if (point) {
+        // A labelled redirect for the other workplace must not silently
+        // become the selected destination, even within the same city.
+        if (conflictingName) {
+          let query=url.search;
+          for(let i=0;i<3 && query.includes("%");i++){
+            try {query=decodeURIComponent(query)} catch {break}
+          }
+          if(query.includes(conflictingName))return null;
+        }
+        return point;
+      }
     }
   } catch { /* A blocked or expired share must not block the existing itinerary. */ }
   finally {clearTimeout(timer);}

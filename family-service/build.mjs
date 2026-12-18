@@ -3,7 +3,7 @@ import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 await mkdir('site/assets/chapters',{recursive:true});
 for(const file of ['family.css','family-feishu.js','life-stages.js','family-albums.js','family-albums.css','family-onedrive.js','drive-index.js','album-data.js','family-rooms.js','couple-stage.js','couple-art.js','couple-proposal.js','family-calendar.js','lunar-years.js','family-reminders.js',
-  'homecoming.css','homecoming.js','family-directions.js','amap-status.js','home-routes.js','place-points.js','home-scroll.js','carriage.js',
+  'homecoming.css','homecoming.js','commute.js','assets/shanghai.webp','family-directions.js','amap-status.js','home-routes.js','place-points.js','home-scroll.js','carriage.js',
   'assets/home-jiuhua.webp','assets/home-wolong.webp','assets/scroll-away.webp',
   'assets/autumn.webp','assets/summer.webp', ...['01','06','08'].map(id=>'assets/chapters/chapter-'+id+'.webp')])
   await copyFile('../'+file,'site/'+file);

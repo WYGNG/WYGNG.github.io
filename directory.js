@@ -109,7 +109,7 @@ function directoryPage(source,initial=source) {
     picker.hidden=!topics.size;
     const target=books ? "links" : area==="books" ? "blog" : area;
     route.hidden=!books && !["hardware","software","blog"].includes(target);
-    route.textContent=books ? "万象书签 →" : target==="blog" ? "技术问道 →" : "进入学习路线 →";
+    route.textContent=books ? "万象书签 →" : target==="blog" ? "格物探微 →" : "进入学习路线 →";
     route.onclick=()=>page(target);
     render();
   }

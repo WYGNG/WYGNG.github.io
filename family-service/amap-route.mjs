@@ -3,21 +3,22 @@ import {routeIssue} from "../amap-status.js";
 
 // Optional AMap Web Service credential. Only the private worker uses it.
 // Do not forward response metadata, upstream URLs or raw errors.
-export async function drivingRoute(key,points) {
-  if (!Array.isArray(points) || points.length!==2 || !points.every(validPoint) ||
+export async function drivingRoute(key,points,mode="car") {
+  if (!["car","ride"].includes(mode) || !Array.isArray(points) || points.length!==2 || !points.every(validPoint) ||
       points[0].join()===points[1].join()) return {issue:"points"};
   const query=new URLSearchParams({key,origin:points[0].join(),destination:points[1].join(),
-    strategy:"0",extensions:"all",output:"json"});
+    ...(mode==="ride"?{show_fields:"cost,polyline"}:{strategy:"0",extensions:"all"}),output:"json"});
   const abort=new AbortController();
   const timer=setTimeout(()=>abort.abort(),9000);
   try {
-    const response=await fetch("https://restapi.amap.com/v3/direction/driving?"+query,
-      {redirect:"error",signal:abort.signal});
+    const path=mode==="ride"?"v5/direction/electrobike":"v3/direction/driving";
+    const response=await fetch("https://restapi.amap.com/"+path+"?"+query,
+      {redirect:"manual",signal:abort.signal});
     if (!response.ok) return {issue:response.status===429?"quota":"network"};
     const data=await response.json();
     if (String(data.status)!=="1") return {issue:routeIssue(data)};
     const first=data.route?.paths?.[0];
-    const distance=Number(first?.distance),duration=Number(first?.duration);
+    const distance=Number(first?.distance),duration=Number(first?.cost?.duration ?? first?.duration);
     if (!Number.isFinite(distance) || distance<=0 || !Array.isArray(first?.steps)) return {issue:"route"};
     const steps=[];
     let count=0;

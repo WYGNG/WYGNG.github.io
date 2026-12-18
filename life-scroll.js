@@ -82,7 +82,7 @@ export function mountLife(root,stages,initial,open) {
         <button class="ink-picture" aria-label="放大本卷封面"><img alt=""><span>赏图 ⤢</span></button>
         <div><small></small><h3 aria-live="polite"></h3><p></p>
           <div class="ink-links"><button class="ink-diary">编年史</button><button class="ink-map"></button>
-            <a href="https://yugang-family.yugang.workers.dev/auth/login?book=shelf">家庭空间 ↗</a></div>
+            <a href="https://yugang-family.yugang.workers.dev/auth/login?book=shelf">灯火可亲 ↗</a></div>
         </div>
       </div>
       <div class="ink-controls">

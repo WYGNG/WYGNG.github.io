@@ -1,5 +1,5 @@
 import {coordinates,services,mapPlayer} from "./route-map.js?v=4";
-import {planDrive,routeCaption} from "./amap-driving.js?v=3";
+import {planDrive,routeCaption,planLocal} from "./amap-driving.js?v=4";
 import {issues} from "./amap-status.js";
 import {validPoint} from "./place-points.js";
 
@@ -100,7 +100,7 @@ function drawRoad(A,map,points,route) {
   return {map,route,points,caption:routeCaption(route)};
 }
 
-async function preview({rail,road,pins,fixed,via=[],serverRoute,serverIssue}) {
+async function preview({rail,road,pins,fixed,via=[],serverRoute,serverIssue,mode="car"}) {
   const holder = document.getElementById("map");
   holder.textContent = "";
   const A = await loadAMap().catch(()=>{throw Error("sdk");});
@@ -118,8 +118,17 @@ async function preview({rail,road,pins,fixed,via=[],serverRoute,serverIssue}) {
   const createMap=()=>canvas ??= new A.Map(holder,{zoom:6,viewMode:"2D",resizeEnable:true});
   let result;
   try {
-    if (serverRoute && known.every(validPoint)) result=drawRoad(A,createMap(),known,serverRoute);
-    else result=await planDrive(A,road,known,coords=>{
+    if (serverRoute && known.every(validPoint)) {
+      result=drawRoad(A,createMap(),known,serverRoute);
+      if(mode==="ride")result.caption=routeCaption(serverRoute,"高德电动车");
+    } else if(mode==="metro" || mode==="ride") {
+      const local=await planLocal(A,mode,road,known,coords=>{
+        known=coords;
+        send({type:"points",points:coords});
+      });
+      result=drawRoad(A,createMap(),known,local.route);
+      result.caption=routeCaption(local.route,local.label);
+    } else result=await planDrive(A,road,known,coords=>{
       known=coords;
       send({type:"points",points:coords});
     },createMap);

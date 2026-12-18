@@ -76,6 +76,7 @@ export function navigationLink(leg,points=[],native=false) {
     const label=(p.code?p.name:p.city+p.name).replaceAll(",","，");
     return ends[i].join(",")+","+encodeURIComponent(label);
   };
+  const mode=leg.mode==="metro"?"bus":leg.mode==="ride"?"ride":"car";
   return "https://uri.amap.com/navigation?from="+waypoint(leg.from,0)
-    +"&to="+waypoint(leg.to,1)+"&mode=car&policy=0&coordinate=gaode&src=yugang&callnative="+(native?"1":"0");
+    +"&to="+waypoint(leg.to,1)+"&mode="+mode+"&policy=0&coordinate=gaode&src=yugang&callnative="+(native?"1":"0");
 }

@@ -7,7 +7,7 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   const key=()=>Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
   const env={ORIGIN:origin,CLIENT_ID:"test",CLIENT_SECRET:"mock",SESSION_KEY:key(),DATA_KEY:key()};
   const sha="b".repeat(40);
-  let transport, relatives, rooms, journey, shares;
+  let transport, relatives, rooms, journey, shares, commute;
   let shareCalls=0;
   const albumFiles=new Map();
   let owner=0, privateRepo=true, file, tokenCalls=0, challenge;
@@ -22,6 +22,10 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
       const {code_verifier}=JSON.parse(options.body);
       assert.equal(Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(code_verifier))).toString("base64url"),challenge);
       return Response.json({access_token:"mock-access-token"});
+    }
+    if (url==="https://surl.amap.com/demoOffice") {
+      shareCalls++;
+      return Response.redirect("https://wb.amap.com/?p=B001,31.25,121.5,Studio");
     }
     if (url==="https://surl.amap.com/demoStart") {
       shareCalls++;
@@ -56,6 +60,13 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
         return Response.json({});
       }
       return Response.json({}, {status:transport?200:404});
+    }
+    if(url.includes("/contents/home/commute.enc")){
+      if(options.method==="PUT"){
+        commute=JSON.parse(options.body).content;
+        return Response.json({content:{sha}});
+      }
+      return commute ? Response.json({sha,content:commute,size:commute.length}) : Response.json({},{status:404});
     }
     if(url.includes("/contents/home/journey.enc")){
       if (options.method==="PUT") {
@@ -283,6 +294,40 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   shares=undefined;
   assert.equal((await updatePin({sha,points:{start:null}})).status,200);
   assert.deepEqual((await (await call("/api/homecoming",cookie)).json()).items,locations);
+  await t.test("commute is an independent private book, resolves only saved links and restricts edits to pins",async()=>{
+    const path="/api/commute",lookup=path+"/locate",edit=path+"/points";
+    assert.equal((await call("/auth/login?book=commute",cookie)).headers.get("location"),"/family.html#commute");
+    assert.equal((await call(path,cookie)).status,404);
+    const data={start:{address:"mock-private-unit",zip:"000000"},mine:{name:"Studio",share:"https://surl.amap.com/demoOffice"},
+      partner:{match:"Other",name:"Other"}};
+    commute=pack("homecoming",data);
+    assert.equal((await call(path,cookie)).status,500);
+    commute=pack("commute",data);
+    const post=JSON.stringify({office:"mine",share:"https://untrusted.invalid"});
+    const visits=shareCalls;
+    assert.equal((await call(path)).status,401);
+    assert.equal((await call(lookup,"","POST",post)).status,401);
+    assert.equal((await call(lookup,cookie,"POST",post,"https://other.invalid")).status,403);
+    privateRepo=false;
+    assert.equal((await call(path,cookie)).status,403);
+    privateRepo=true;
+    assert.equal((await call(path,cookie,"PUT","{}")).status,405);
+    const res=await call(path,cookie);
+    assert.equal(res.headers.get("cache-control"),"no-store");
+    assert.deepEqual((await res.json()).items,data);
+    assert.equal((await call(lookup,cookie,"POST","{}")).status,400);
+    assert.equal(shareCalls,visits);
+    shares=pack("route-shares",{start:ref,jiuhua:ref,wolong:ref});
+    assert.deepEqual(await (await call(lookup,cookie,"POST",post)).json(),{start:[121.4,31.1],mine:[121.5,31.25]});
+    assert.equal(shareCalls,visits+2);
+    const patch=(points,rev=sha)=>call(edit,cookie,"PUT",JSON.stringify({points,sha:rev}));
+    assert.equal((await patch({address:[121,31]})).status,400);
+    assert.equal((await patch({mine:[121,31]},"c".repeat(40))).status,409);
+    assert.equal((await patch({mine:[121,31]})).status,200);
+    assert.doesNotMatch(Buffer.from(commute,"base64").toString(),/mock-private-unit|Studio/);
+    assert.deepEqual((await (await call(path,cookie)).json()).items,{...data,mine:{...data.mine,point:[121,31]}});
+    shares=undefined;
+  });
   // Use a synthetic plan. A successful save must not alter other rooms,
   // geometry, the original archive, or a different book.
   assert.equal((await call("/api/rooms",cookie)).status,404);

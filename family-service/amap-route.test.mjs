@@ -24,7 +24,7 @@ test("服务端只投递坐标和规划参数，返回道路点列、里程、�
     calls++;
     const endpoint=new URL(url);
     assert.equal(endpoint.origin+endpoint.pathname,"https://restapi.amap.com/v3/direction/driving");
-    assert.equal(options.redirect,"error");
+    assert.equal(options.redirect,"manual");
     assert.equal(options.headers,undefined);
     assert.equal(endpoint.searchParams.get("origin"),points[0].join());
     assert.equal(endpoint.searchParams.get("destination"),points[1].join());
@@ -52,4 +52,19 @@ test("凭据错误、缺失道路、超限及网络故障均可安全回退",asy
     reply=create;
     assert.deepEqual(await drivingRoute("mock",points),{issue});
   }
+});
+
+test("electric bicycle uses the dedicated service, follows no redirect and cannot request other routes",async t=>{
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async(url,options)=>{
+    calls++;
+    assert.equal(new URL(url).pathname,"/v5/direction/electrobike");
+    assert.equal(options.redirect,"manual");
+    return Response.json({status:"1",route:{paths:[{cost:{duration:92},distance:"420",
+      steps:[{polyline:"121.5,31.2;121.51,31.21"}]}]}});
+  });
+  const local=[points[0],[121.51,31.21]];
+  assert.equal((await drivingRoute("fixture",local,"ride")).route.time,92);
+  assert.equal((await drivingRoute("fixture",local,"metro")).issue,"points");
+  assert.equal(calls,1);
 });

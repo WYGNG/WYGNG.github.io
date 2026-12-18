@@ -26,7 +26,7 @@ function lifeScrollPage() {
   const root=$("lifeInk");
   const index=Number(location.hash.split("/")[1] || 1)-1;
   const leave=()=>history.replaceState(null,"",location.pathname+location.search);
-  import("./life-scroll.js?v=3").then(m=>{
+  import("./life-scroll.js?v=4").then(m=>{
     if (!root.isConnected || $("panel").hidden) return;
     m.mountLife(root,lifeStages,index,{
       calendar(i) {

@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; frame-src https://wygng.github.io/route-preview.html; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>家庭空间 · 山河入夢</title>
-  <link rel="stylesheet" href="family.css?v=19">
-  <link rel="stylesheet" href="homecoming.css?v=8">
-  <link rel="stylesheet" href="family-albums.css?v=3">
+  <title>灯火可亲 · 山河入夢</title>
+  <link rel="stylesheet" href="family.css?v=20">
+  <link rel="stylesheet" href="homecoming.css?v=9">
+  <link rel="stylesheet" href="family-albums.css?v=4">
   <script defer src="life-stages.js"></script>
-  <script defer src="family.js?v=24"></script>
+  <script defer src="family.js?v=25"></script>
 </head>
 <body>
 <main>
@@ -20,53 +20,59 @@
   <section id="shelf">
   <div class="intro">
     <small>山河入夢 · 语港</small>
-    <h1>家庭空间<span aria-hidden="true">家</span></h1>
+    <h1>灯火可亲<span aria-hidden="true">家</span></h1>
     <p id="myDays" aria-live="polite">家人相伴，岁月有迹</p>
   </div>
-  <nav aria-label="家庭空间">
-    <a class="volume" href="#albums" id="albumsLink" hidden>
+  <div id="vaultCover">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30"/><path d="M13 29q7 1 19-15 12 16 19 15l-6 4H19zM20 33v14m24-14v14M16 47h32M27 47V35h10v12m-5-12v12m-5-6h10M28 23h8"/></svg>
+    <strong>家书私藏</strong><span>登录后展开全部八卷</span>
+  </div>
+  <nav id="vaultShelf" aria-label="灯火可亲" hidden>
+    <a class="volume" href="#albums" id="albumsLink">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h16v14H5z M2 8v14h16 M5 15l5-5 5 5 2-2 4 4 M15 8.6a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0"/></svg>
       <strong>流年相簿</strong><span>十卷 · 照片与视频</span>
     </a>
-    <a class="volume" href="#feishu" id="feishuLink" hidden>
+    <a class="volume" href="#feishu" id="feishuLink">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4q5-1 9 2 4-3 9-2v15q-5-1-9 2-4-3-9-2z M12 6v15 M6 9l3 .6 M6 13l3 .6 M15 9.6l3-.6 M15 13.6l3-.6"/></svg>
-      <strong>个人记录</strong><span>飞书 · 知识库</span>
+      <strong>云笺拾录</strong><span>飞书 · 个人记录</span>
     </a>
-    <a class="volume" href="#couple" id="coupleVolume" hidden data-cover="assets/summer.webp">
+    <a class="volume" href="#couple" id="coupleVolume" data-cover="assets/summer.webp">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C-7 8 7 0 12 7c5-7 19 1 0 13z M8 11q4 1 4 6 0-5 4-6"/></svg>
       <strong>两心记</strong><span>相伴 · 纪念日</span>
     </a>
-    <a class="volume" href="#reminders" id="remindersLink" hidden>
+    <a class="volume" href="#reminders" id="remindersLink">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h.5 M12 14h.5 M16 14h.5 M8 17h.5 M12 17h.5"/></svg>
-      <strong>家庭提醒</strong><span>生日 · 节日</span>
+      <strong>岁时有约</strong><span>生日 · 节日</span>
     </a>
-    <a class="volume" href="#records" data-cover="assets/chapters/chapter-08.webp">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v15H3z M2 3h20v4H2z M9 11h6 M12 14v4 M10 16h4"/></svg>
-      <strong>人生档案</strong><span>经历 · 重要时刻</span>
+    <a class="volume" href="#commute" id="commuteLink">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18h20M3 15h18M6 15a6 6 0 0 1 12 0M12 3v3M4 6l2 2m14-2-2 2M3 21h7m4 0h7"/></svg>
+      <strong>朝暮行</strong><span>上下班 · 地址簿</span>
     </a>
     <a class="volume" href="#journal" data-cover="assets/chapters/chapter-06.webp">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21l2-6L17 4a2.2 2.2 0 0 1 3 3L9 18z M6 15l3 3 M14 7l3 3 M13 20h8"/></svg>
-      <strong>私人日记</strong><span>随笔 · 心事</span>
+      <strong>灯下小记</strong><span>日记 · 人生档案</span>
     </a>
     <a class="volume" href="#home" data-cover="assets/chapters/chapter-01.webp">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11L12 3l10 8 M5 9v12h14V9 M10 21v-8h4v8 M3 21h18"/></svg>
-      <strong>家庭住宅</strong><span>户型 · 布局</span>
+      <strong>安居图志</strong><span>住宅 · 户型布局</span>
     </a>
-    <a class="volume" href="#homecoming" id="homecomingLink" hidden>
+    <a class="volume" href="#homecoming" id="homecomingLink">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-12 4 8 3-5 5 9 M4 20h16 M10 20q6-3 2-5 M19 4a1.4 1.4 0 1 0 .1 0"/></svg>
-      <strong>回家</strong><span>自驾 · 高铁</span>
+      <strong>故里归途</strong><span>回家 · 自驾与高铁</span>
     </a>
   </nav>
   </section>
   <section id="feishu" aria-label="个人记录" hidden></section>
   <section id="albums" aria-label="流年相簿" hidden></section>
+  <section id="commute" aria-label="上下班" hidden></section>
   <section id="homecoming" aria-label="回家" hidden></section>
   <section id="reminders" aria-label="家庭提醒" hidden></section>
   <section id="book" hidden>
     <div class="book-head">
-      <a href="#shelf">‹　家庭空间</a>
+      <a href="#shelf">‹　灯火可亲</a>
       <h2 id="bookTitle" tabindex="-1"></h2>
       <p id="subtitle"></p>
+      <a id="archiveLink" href="#records" data-cover="assets/chapters/chapter-08.webp" hidden>翻阅人生档案 →</a>
       <div id="together" hidden></div>
     </div>
     <div class="paper">
@@ -94,7 +100,7 @@
     </div>
   </section>
   <footer class="access">
-    <p id="mode">仅本次浏览 · 刷新或离开页面后内容消失，请勿填写真实隐私资料。</p>
+    <p id="mode">私人档案 · 仅授权账号可读写</p>
     <p id="notice" role="status"></p>
   </footer>
 </main>

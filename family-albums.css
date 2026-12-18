@@ -170,4 +170,3 @@ body:has(.drive-viewer[open]) {overflow:hidden}
   #albums .drive-pager {gap:5px;font-size:12px}
   #albums .drive-pager button {padding:6px;font-size:13px}
 }
-.privacy-cover body>* , .privacy-cover dialog[open] {visibility:hidden!important}

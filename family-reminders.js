@@ -44,10 +44,10 @@ export function mountReminders(host,items) {
   root.innerHTML=`
     <div class="reminder-cover">
       <div class="reminder-nav">
-        <a href="#shelf">‹　家庭空间</a>
+        <a href="#shelf">‹　灯火可亲</a>
         <div><time></time> <span></span></div>
       </div>
-      <h2>家庭提醒<small class="date-seal">岁时</small></h2>
+      <h2>岁时有约<small class="date-seal">提醒</small></h2>
       <div class="reminder-next" aria-live="polite"></div>
     </div>
     <div class="paper">
