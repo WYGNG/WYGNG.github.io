@@ -288,7 +288,7 @@ export function routePreview(root,save,queryDrive) {
         const reason=Object.hasOwn(errors,e.data.code)?errors[e.data.code]:errors.route;
         status.textContent=reason+(e.data.pinsOnly?" 当前仅显示起终点。":"")+" 可在高德查看实际路线。";
         detail.hidden=false;
-        detail.querySelector("p").textContent=queryDrive?"请检查高德服务权限或稍后重试。":"请展开上方「高德连接」，启用站内路线规划。";
+        detail.querySelector("p").textContent="可打开高德网页版查看实际路线，或稍后重试。";
       } else if (e.data.overview && update) {
         detail.hidden=false;
         const reason=Object.hasOwn(errors,e.data.code)?errors[e.data.code]:errors.route;

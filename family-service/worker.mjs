@@ -249,17 +249,17 @@ async function albumsRequest(req,token,secret,id) {
 
 // Only the server decrypts the app registration. Grant/refresh tokens live in
 // the Durable Object and never go to GitHub, even in encrypted form.
-async function driveApp(token,env) {
-  const file=await github(token,repo+"/contents/albums/onedrive.enc?ref=main");
+async function privateSetting(token,env,path,purpose) {
+  const file=await github(token,repo+"/contents/"+path+"?ref=main");
   if(file.status===404)return null;
-  if(!file.ok)throw Error("registration");
+  if(!file.ok)throw Error("setting");
   const {size,content}=await file.json();
-  if(!content || size>8192)throw Error("registration");
+  if(!content || size>8192)throw Error("setting");
   const envelope=decoder.decode(unbase(content));
-  if(!envelope.startsWith("transfer1."))throw Error("registration");
-  const app=await readImport(env.DATA_KEY,envelope,"onedrive-app-v1");
-  if(app.origin!==env.ORIGIN)throw Error("registration");
-  return app;
+  if(!envelope.startsWith("transfer1."))throw Error("setting");
+  const value=await readImport(env.DATA_KEY,envelope,purpose);
+  if(value.origin!==env.ORIGIN)throw Error("setting");
+  return value;
 }
 
 async function handle(req,env) {
@@ -332,7 +332,8 @@ async function handle(req,env) {
   const token=session.token;
   const info=await github(token,repo);
   if(!info.ok || (await info.json()).private!==true) return reply({},403);
-  if (configure) return setRouteKey(req,env);
+  const readTransfer=()=>privateSetting(token,env,"home/amap-web.enc","amap-web-import-v1");
+  if (configure) return setRouteKey(req,env,readTransfer);
   if (locate) return locateCommute(req,token,env.DATA_KEY);
   if (wiki) return feishu(req,env,session);
   if (days) {
@@ -343,10 +344,10 @@ async function handle(req,env) {
     const count=daysSince(couple.items.find(row=>row.kind==="birthdayLeft").day,today);
     return count===null ? reply({},422) : reply({days:count,untilMidnight});
   }
-  if (microsoft) return oneDrive(req,env,()=>driveApp(token,env));
+  if (microsoft) return oneDrive(req,env,()=>privateSetting(token,env,"albums/onedrive.enc","onedrive-app-v1"));
   if (book==="albums") return albumsRequest(req,token,env.DATA_KEY,photos?.[1]);
   if (drive) {
-    const key=await routeKey(env);
+    const key=await routeKey(env,readTransfer);
     if (!key) return reply({},404);
     if (req.headers.get("Content-Type")?.split(";")[0]!=="application/json") return reply({},415);
     if (Number(req.headers.get("Content-Length"))>512) return reply({},413);
@@ -363,9 +364,14 @@ async function handle(req,env) {
     if (book==="reminders") return familyReminders(token,env.DATA_KEY);
     const result=await loadBook(token,env.DATA_KEY,book);
     if (result instanceof Response) return result;
-    if (["commute","homecoming"].includes(book) && await routeKey(env)) {
-      result.serverDriving=true;
-      if(book==="commute" && env.AMAP_WEB_SERVICE_KEY)result.managedKey=true;
+    if (["commute","homecoming"].includes(book)) {
+      try {
+        if(await routeKey(env,readTransfer))result.serverDriving=true;
+        if(book==="commute" && env.AMAP_WEB_SERVICE_KEY)result.managedKey=true;
+      } catch {
+        // A temporary configuration failure must not hide addresses or trains.
+        result.serviceUnavailable=true;
+      }
     }
     return reply(book==="homecoming" ? await journeyWithShares(token,env.DATA_KEY,result) : result);
   }

@@ -1,5 +1,5 @@
 import {destinations,routeFor,journeyAt,chinaToday,trainLink} from "./home-routes.js?v=7";
-import {routePreview,directLink} from "./family-directions.js?v=5";
+import {routePreview,directLink} from "./family-directions.js?v=6";
 import {isShare} from "./place-points.js?v=2";
 import {carriage} from "./carriage.js";
 import {drawScroll} from "./home-scroll.js";
@@ -66,7 +66,7 @@ export function mountHomecoming(root,places,savePoints,queryDrive) {
           <p></p>
         </details>
       </section>
-      <div class="return-note"><span></span><a href="#shelf">灯火可亲 →</a></div>
+      <div class="return-note"><span></span><a href="#commute">朝暮行 →</a></div>
     </div>`;
   const notice=find(".return-saved");
   const preview=routePreview(root,async patch=>{
@@ -205,7 +205,7 @@ export function mountHomecoming(root,places,savePoints,queryDrive) {
     find(".return-subhead label").hidden=mode!=="rail";
     find(".return-note span").textContent=mode==="rail"?
       "动画仅示意行程，停靠站与车次以铁路 12306 为准。":"动画仅示意行程，实际路线与用时以高德为准。";
-    find(".return-note span").textContent+=" 高德路线使用地名或已确认的坐标，不传楼栋和房号。";
+    find(".return-note span").textContent+=" 导航不发送楼栋和房号。";
     makeLegs();
     render(0);
     setPlaying(!motion.matches && !document.body.classList.contains("motion-off") && !document.hidden);
