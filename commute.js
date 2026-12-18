@@ -77,13 +77,17 @@ export function mountCommute(root,places,savePoints,queryDrive,locate,configure)
       <summary>高德连接　<small class="service-state"></small></summary>
       <div class="pin-controls"><button class="check-pins">核对两处位置</button><span>按已保存的高德位置核对，不发送门牌、邮编</span></div>
       <p class="check-result" role="status"></p>
+      <div class="key-actions pin-controls">
+        <button class="change-key">更换 Key</button>
+        <button class="remove-key">移除配置</button>
+      </div>
       <div class="key-help">
         <p>站内规划可使用独立的 Web 服务 Key。登录高德控制台，在「应用管理 → 我的应用」中添加 Key，服务平台选「Web 服务」。</p>
         <p><a href="https://console.amap.com/dev/key/app" target="_blank" rel="noopener noreferrer">打开高德控制台 ↗</a>　仅在此处填写。验证通过后加密保存于家庭服务，适用于通勤和归途。</p>
         <div class="pin-fields"><label>Web 服务 Key<input class="web-key" type="password" autocomplete="off" spellcheck="false" maxlength="32"></label></div>
-        <div class="pin-controls"><button class="save-key">验证并启用</button><button class="remove-key">移除配置</button></div>
-        <p class="key-result" role="status"></p>
+        <div class="pin-controls"><button class="save-key">验证并启用</button><button class="cancel-key">取消</button></div>
       </div>
+      <p class="key-result" role="status"></p>
     </details>
     <section id="returnMap" class="return-map" aria-label="高德路线" hidden>
       <div><span role="status"></span><div class="return-map-actions"></div><button>收起地图</button></div>
@@ -98,7 +102,7 @@ export function mountCommute(root,places,savePoints,queryDrive,locate,configure)
       <div class="return-note"><span>门牌和邮编只用于显示与复制。复制后请留意系统剪贴板。</span><a href="#homecoming">故里归途 →</a></div>
     </div>`;
   const notice=find(".return-saved"),mapButton=find(".return-driving"),bar=find(".return-actions");
-  const preview=routePreview(root,async patch=>{
+  const savePatch=async patch=>{
     await savePoints(patch);
     if(!root.isConnected)return;
     for(const [id,point] of Object.entries(patch)){
@@ -107,7 +111,8 @@ export function mountCommute(root,places,savePoints,queryDrive,locate,configure)
     }
     render();
     notice.textContent="已加密保存通勤位置。";
-  },queryDrive);
+  };
+  let preview=routePreview(root,savePatch,queryDrive);
   const motion=matchMedia("(prefers-reduced-motion: reduce)");
   const slider=find("input"),play=find(".return-play"),street=find(".street"),traveller=find(".commuter");
   const length=street.getTotalLength();
@@ -199,10 +204,17 @@ export function mountCommute(root,places,savePoints,queryDrive,locate,configure)
   const settings=find(".map-settings"),secret=find(".web-key"),check=find(".check-pins");
   const keyStatus=find(".key-result"),pinStatus=find(".check-result");
   const settingsSession=new AbortController();
-  find(".service-state").textContent=queryDrive?"站内路线已配置":"当前使用网页地图";
-  find(".save-key").hidden=!configure;
-  find(".remove-key").hidden=!configure || !queryDrive;
-  find(".key-help").hidden=!configure;
+  function keyControls(edit=false){
+    find(".service-state").textContent=queryDrive?"站内路线已启用":"当前使用网页地图";
+    find(".key-actions").hidden=!configure || !queryDrive || edit;
+    find(".cancel-key").hidden=!queryDrive;
+    find(".key-help").hidden=!configure || !!queryDrive && !edit;
+    keyStatus.textContent=queryDrive && !edit?"高德 Web 服务已配置，无需再次填写。点击「高德路线」即可查询。":"";
+  }
+  keyControls();
+  find(".change-key").onclick=()=>{keyControls(true);secret.focus()};
+  find(".cancel-key").onclick=()=>{secret.value="";keyControls()};
+  secret.onkeydown=e=>{if(e.key==="Enter")find(".save-key").click()};
   settings.ontoggle=()=>{if(!settings.open)secret.value=""};
   async function settingsChange(button,action) {
     if(action==="remove" && !confirm("移除已保存的高德 Web 服务 Key？仍可使用高德网页版。"))return;
@@ -212,15 +224,24 @@ export function mountCommute(root,places,savePoints,queryDrive,locate,configure)
       keyStatus.textContent="请在高德控制台复制 32 位 Web 服务 Key。";
       return;
     }
-    button.disabled=true;
+    button.disabled=find(".cancel-key").disabled=true;
     keyStatus.textContent=action==="save"?"正在用公共地标验证路线权限…":"正在移除…";
     try{
-      const result=await configure(action==="save"?{action,key}:{action},settingsSession.signal);
+      const result=await configure.save(action==="save"?{action,key}:{action},settingsSession.signal);
       if(settingsSession.signal.aborted)return;
       if(result.issue)keyStatus.textContent=(issues[result.issue]||issues.network)+" 本次未保存。";
-      else location.reload();
-    }catch{keyStatus.textContent="设置未完成，请刷新后重试。"}
-    finally{button.disabled=false}
+      else{
+        const stored=await configure.save({action:"status"},settingsSession.signal);
+        if(settingsSession.signal.aborted)return;
+        if(stored.enabled!==(action==="save"))throw Error();
+        preview.close();
+        queryDrive=stored.enabled?configure.queryRoute:null;
+        preview=routePreview(root,savePatch,queryDrive);
+        keyControls();
+        keyStatus.textContent=stored.enabled?"验证通过，已加密保存并启用。请点「高德路线」查看实际路线。":"已移除高德服务配置。";
+      }
+    }catch{keyStatus.textContent="暂时无法确认保存结果。重新打开朝暮行，若显示「站内路线已启用」就无需再填。"}
+    finally{button.disabled=find(".cancel-key").disabled=false}
   }
   find(".save-key").onclick=e=>settingsChange(e.currentTarget,"save");
   find(".remove-key").onclick=e=>settingsChange(e.currentTarget,"remove");

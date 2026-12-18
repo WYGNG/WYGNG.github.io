@@ -20,6 +20,7 @@ export async function setRouteKey(req,env){
   if(text.length>128)return reply({},413);
   let body;
   try{body=JSON.parse(text)}catch{return reply({},400)}
+  if(body?.action==="status")return reply({enabled:!!await routeKey(env)});
   if(body?.action==="remove"){
     await env.DRIVE_STORE.delete(slot);
     return reply({enabled:false});

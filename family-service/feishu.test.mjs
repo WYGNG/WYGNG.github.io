@@ -96,3 +96,100 @@ test("Feishu Wiki requires owner and private repo, binds only Life, returns live
   assert.equal(state.size,0);
   assert.equal((await action("open",{branch})).connected,false);
 });
+
+test("reader upgrade preserves directory access and accepts only live, local, session-bound Life handles",async t=>{
+  let now=Date.now(),moved=false,granted=false;
+  t.mock.method(Date,"now",()=>now);
+  const state=new Map();
+  const slot="feishu-wiki-v1";
+  const store={get:async k=>state.get(k),put:async(k,v)=>state.set(k,v),
+    delete:async k=>state.delete(k),transaction:fn=>fn(store)};
+  const env={CLIENT_ID:"github",CLIENT_SECRET:"fixture",ORIGIN:origin,DRIVE_STORE:store,
+    SESSION_KEY:base64(random(32)),DATA_KEY:base64(random(32))};
+  const auth=async token=>cookie("session",await crypt(env.SESSION_KEY,"session",{token,expires:now+1800000}),1800);
+  const owner=await auth("owner");
+  const request=(body,Cookie=owner)=>worker.fetch(new Request(origin+"/api/feishu",{
+    method:"POST",headers:{Cookie,Origin:origin,"Content-Type":"application/json"},body:JSON.stringify(body)
+  }),env);
+  const run=async(action,ticket,other={})=>{
+    const res=await request({action,ticket,...other});
+    assert.equal(res.headers.get("cache-control"),"no-store");
+    const data=await res.json();
+    assert.doesNotMatch(JSON.stringify(data),/hiddenToken|outsideTitle|imageId|secretBook|rawSession/);
+    return data;
+  };
+  const record={space:"2",binding:"old",app:{id:"test",secret:"rawSession"},grant:{access:"wiki",expires:now+900000}};
+  state.set(slot,await crypt(env.DATA_KEY,slot,record));
+  const ok=data=>Response.json({data,code:0});
+  let content=0;
+  t.mock.method(globalThis,"fetch",async(url,opt)=>{
+    if(url.endsWith("/WYGNG-private"))return Response.json({private:true});
+    assert.equal(opt.redirect,"manual");
+    if(url===accounts+"v1/device_authorization"){
+      assert.match(opt.body.get("scope"),/docx:document:readonly/);
+      assert.doesNotMatch(opt.body.get("scope"),/write|edit|create/);
+      return Response.json({device_code:"test",user_code:"ok",verification_uri:"https://accounts.feishu.cn/oauth/v1/device/verify"});
+    }
+    if(url===accounts+"v3/token"){
+      granted=true;
+      return Response.json({access_token:"new",expires_in:2000});
+    }
+    assert.equal(opt.headers.Authorization,"Bearer "+(granted?"new":"wiki"));
+    const {pathname,searchParams}=new URL(url);
+    if(pathname.endsWith("/spaces"))return ok({items:[{name:"Life",space_id:"2"}]});
+    if(pathname.endsWith("/2/nodes"))return ok({items:[
+      {node_token:"local",space_id:moved?"1":"2",obj_token:"hiddenToken",obj_type:"docx",title:"insideTitle"},
+      {node_token:"outside",space_id:"2",origin_space_id:"1",obj_type:"docx",title:"outsideTitle"},
+      {node_token:"tab",space_id:"2",obj_token:"secretBook",obj_type:"sheet",title:"sheetTitle"}
+    ]});
+    content++;
+    if(pathname.endsWith("/hiddenToken/blocks")){
+      if(searchParams.has("page_token"))return ok({items:[
+        {block_id:"two",image:{token:"imageId"}},{block_id:"three",sheet:{token:"secretBook_tab1"}}]});
+      return ok({items:[{block_type:1,block_id:"doc",children:["one","two","three"]},
+        {block_id:"one",text:{elements:[{text_run:{content:"<script>sample</script>"}}]}}],
+        has_more:true,page_token:"more"});
+    }
+    if(pathname.endsWith("/imageId/download"))return new Response("picture",{headers:{"Content-Type":"image/png"}});
+    if(pathname.endsWith("/secretBook/sheets/query"))return ok({sheets:[
+      {sheet_id:"tab1",title:"show",grid_properties:{row_count:51,column_count:21}},
+      {sheet_id:"tab2",hidden:true,title:"outsideTitle",grid_properties:{row_count:1,column_count:1}}]});
+    if(pathname.endsWith("/values/tab1!U51:U51"))return ok({spreadsheetToken:"secretBook",valueRange:{range:"tab1!U51:U51",values:[[0]]}});
+    throw Error("Unexpected request");
+  });
+  assert.equal((await run("open")).items[0].ticket,null);
+  assert.equal((await run("read","fake")).issue,"readAccess");
+  assert.equal((await run("enableReader")).reader,true);
+  assert.equal((await run("cancel")).reader,false);
+  await run("enableReader");now+=6000;
+  const root=await run("check");
+  assert.equal(root.reader,true);
+  const [doc,sheet]=root.items;
+  assert.equal((await run("read","arbitrary",{obj_token:"hiddenToken"})).issue,"stale");
+  const other=await request({action:"read",ticket:doc.ticket},await auth("other"));
+  assert.equal((await other.json()).issue,"stale");
+  assert.equal(content,0);
+  const {blocks}=await run("read",doc.ticket);
+  assert.equal(blocks[1].text,"<script>sample</script>");
+  assert.deepEqual(blocks[0].children,[1,2,3]);
+  const pic=await request({action:"read",ticket:blocks[2].ticket});
+  assert.equal(pic.headers.get("cache-control"),"no-store");
+  assert.equal(await pic.text(),"picture");
+  for(const ticket of [sheet.ticket,blocks[3].ticket]){
+    const {tabs}=await run("read",ticket);
+    assert.equal(tabs.length,1);
+    assert.equal((await run("read",tabs[0].ticket,{row:-1})).issue,"stale");
+    const result=await run("read",tabs[0].ticket,{row:50,col:20});
+    assert.deepEqual(result.cells,[["0"]]);
+    assert.deepEqual(result.columns,["U"]);
+  }
+  const before=content;
+  moved=true;
+  assert.equal((await run("read",doc.ticket)).issue,"stale");
+  assert.equal((await run("read",blocks[2].ticket)).issue,"stale");
+  moved=false;now+=601000;
+  assert.equal((await run("read",doc.ticket)).issue,"stale");
+  assert.equal(content,before);
+  const saved=await crypt(env.DATA_KEY,slot,state.get(slot),true);
+  assert.doesNotMatch(JSON.stringify(saved),/insideTitle|hiddenToken|script|imageId|secretBook/);
+});

@@ -34,6 +34,7 @@ test("owner-only Web service configuration validates before encrypting, never ec
   valid=true;
   assert.deepEqual(await (await call(body)).json(),{enabled:true});
   assert.equal(store.size,1);
+  assert.deepEqual(await (await call({action:"status"})).json(),{enabled:true});
   assert.ok(![...store.values()][0].includes(key));
   const points=[[121,31],[121.2,31.1]];
   const query=()=>call({points},{},"/api/homecoming/drive");

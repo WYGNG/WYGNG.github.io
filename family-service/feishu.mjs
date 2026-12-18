@@ -1,11 +1,13 @@
 // Feishu's app registration and OAuth device flows run entirely in the family
-// service. Only the two Wiki list APIs are used. No content API or local index.
+// service. Reading content is a separate opt-in. Nothing is indexed or saved.
+import {readLife,readerTicket,localNode} from "./feishu-reader.mjs";
 import {crypt,encoder,reply,url64} from "./vault-tools.mjs";
 
 const slot="feishu-wiki-v1";
 const accounts="https://accounts.feishu.cn/oauth/";
 const spaces="https://open.feishu.cn/open-apis/wiki/v2/spaces";
 const scopes="wiki:space:retrieve wiki:node:retrieve offline_access";
+const readerScopes=scopes+" docx:document:readonly docs:document.media:download sheets:spreadsheet.meta:read sheets:spreadsheet:read";
 const validId=s=>typeof s==="string" && /^[a-zA-Z0-9_-]{1,190}$/.test(s);
 const issue=reason=>reply({issue:reason});
 const fingerprint=async s=>url64(new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(s))));
@@ -32,9 +34,9 @@ async function oauth(path,form,headers={}) {
   return data;
 }
 
-async function begin(app,session) {
+async function begin(app,session,reader=false) {
   const params=app ? await oauth("v1/device_authorization",{
-    client_id:app.id,scope:scopes
+    client_id:app.id,scope:reader?readerScopes:scopes
   },{Authorization:"Basic "+btoa(app.id+":"+app.secret)}) : await oauth("v1/app/registration",{
     action:"begin",archetype:"PersonalAgent",auth_method:"client_secret",request_user_info:"open_id tenant_brand"
   });
@@ -43,11 +45,11 @@ async function begin(app,session) {
   if (app && (url.origin!=="https://accounts.feishu.cn" || url.pathname!=="/oauth/v1/device/verify")) throw Error();
   if (!app || !params.verification_uri_complete) url.searchParams.set("user_code",params.user_code);
   const interval=Math.min(60,Math.max(5,Number(params.interval)||5));
-  return {session,device:params.device_code,url:url.href,step:app?"access":"register",interval,
+  return {session,reader,device:params.device_code,url:url.href,step:app?"access":"register",interval,
     next:Date.now()+interval*1000,expires:Date.now()+Math.min(900,Number(params.expire_in || params.expires_in)||600)*1000};
 }
 function pending(flow) {
-  return reply({step:flow.step,url:flow.url,wait:Math.max(1,Math.ceil((flow.next-Date.now())/1000))});
+  return reply({step:flow.step,reader:!!flow.reader,url:flow.url,wait:Math.max(1,Math.ceil((flow.next-Date.now())/1000))});
 }
 
 async function exchange(app,form) {
@@ -79,7 +81,7 @@ async function list(access,space,parent) {
 
 // A caller can only expand a node returned by this binding. Do not accept
 // arbitrary Wiki URLs, space IDs, document tokens or shortcuts from another space.
-async function directory(env,record,ticket) {
+async function directory(env,record,ticket,sid) {
   const {space,grant}=record;
   const context=slot+"-branch-"+record.binding;
   let parent="";
@@ -92,13 +94,13 @@ async function directory(env,record,ticket) {
   if (result.issue) return issue(result.issue);
   const items=[];
   for (const row of result.items) {
-    if (row.space_id!==space || row.origin_space_id && row.origin_space_id!==space ||
-        row.node_type==="shortcut" || (row.parent_node_token||"")!==parent || !validId(row.node_token)) continue;
+    if(!localNode(row,space,parent))continue;
     items.push({title:String(row.title||"未命名文档").slice(0,512),type:row.obj_type,
       url:"https://my.feishu.cn/wiki/"+row.node_token,
+      ticket:record.reader ? await readerTicket(env,record,sid,row,parent) : null,
       branch:row.has_child ? await crypt(env.DATA_KEY,context,row.node_token) : null});
   }
-  return reply({items});
+  return reply({items,reader:!!record.reader});
 }
 
 export async function feishu(req,env,session) {
@@ -109,7 +111,7 @@ export async function feishu(req,env,session) {
   if (text.length>2048) return reply({},413);
   let input;
   try { input=JSON.parse(text); } catch { return reply({},400); }
-  if (!["open","connect","check","disconnect"].includes(input?.action)) return reply({},400);
+  if (!["open","connect","check","disconnect","read","enableReader","cancel"].includes(input?.action)) return reply({},400);
   const store=env.DRIVE_STORE;
   if (!store) return issue("unavailable");
   let phase="open";
@@ -132,10 +134,15 @@ export async function feishu(req,env,session) {
       await store.delete(slot);
       return reply({connected:false});
     }
-    if (input.action==="connect") {
+    if(input.action==="cancel" && state.flow?.session===sid){
+      delete state.flow;
+      await save();
+    }
+    if(input.action==="enableReader" && (!state.app || !state.grant))return issue("renew");
+    if (input.action==="connect" || input.action==="enableReader") {
       if (state.flow?.session===sid && state.flow.expires>Date.now()) return pending(state.flow);
       phase=state.app?"device":"register";
-      state.flow=await begin(state.app,sid);
+      state.flow=await begin(state.app,sid,input.action==="enableReader" || !!state.reader);
       await save();
       return pending(state.flow);
     }
@@ -167,11 +174,13 @@ export async function feishu(req,env,session) {
         state.app={id:v.client_id,secret:v.client_secret};
         await save();
         phase="device";
-        state.flow=await begin(state.app,sid);
+        state.flow=await begin(state.app,sid,input.action==="enableReader" || !!state.reader);
         await save();
         return pending(state.flow);
       }
       state.grant=v;
+      state.reader=!!f.reader;
+      delete state.space;
       state.binding=crypto.randomUUID();
       await save();
     }
@@ -194,8 +203,9 @@ export async function feishu(req,env,session) {
       state.space=choices[0].space_id;
       await save();
     }
-    phase="nodes";
-    const result=await directory(env,state,input.branch);
+    const reading=input.action==="read";
+    phase=reading?"article":"nodes";
+    const result=reading?await readLife(input,env,state,sid,list,direct):await directory(env,state,input.branch,sid);
     if ((await store.get(slot))!==previous || session.expires<=Date.now()) return issue("expired");
     return result;
   } catch { return reply({issue:"upstream",phase}); }

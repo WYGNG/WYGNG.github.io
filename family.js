@@ -312,7 +312,7 @@ async function route() {
     back.href="#shelf";
     const active=()=>token===request && authenticated;
     try {
-      const {mountWiki}=await import("./family-feishu.js?v=3");
+      const {mountWiki}=await import("./family-feishu.js?v=4");
       if (active()) disposeWiki=mountWiki(host,active,lock);
     } catch { if (active()) element("p","界面加载失败，请刷新重试。",host); }
     return;
@@ -362,13 +362,16 @@ async function route() {
     const status = element("p",commute ? "正在展开通勤画卷…" : journey ? "正在展开归途画卷…" : "正在整理家人的日子…",host);
     status.setAttribute("role","status");
     try {
-      const [view,book] = await Promise.all([commute ? import("./commute.js?v=2") : journey ? import("./homecoming.js?v=9") : import("./family-reminders.js?v=2"),api(volume)]);
+      const [view,book] = await Promise.all([commute ? import("./commute.js?v=3") : journey ? import("./homecoming.js?v=9") : import("./family-reminders.js?v=2"),api(volume)]);
       if (token!==request) return;
       if (journey) {
         const root = document.createElement("div");
         root.id = "returnTrip";
         host.append(root);
         const mount=commute ? view.mountCommute : view.mountHomecoming;
+        const queryRoute=(points,signal,mode)=>api("homecoming/drive",{
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({points,mode}),signal
+        });
         disposeJourney = mount(root,book.items,async points=>{
           if (token!==request || !authenticated || saving) throw Error("登录已失效。");
           saving=true;
@@ -380,13 +383,14 @@ async function route() {
             if (token!==request || !authenticated) throw Error("已锁定。");
             book.sha=result.sha;
           } finally { saving=false; }
-        },book.serverDriving ? (points,signal,mode)=>api("homecoming/drive",{
-          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({points,mode}),signal
-        }) : null,commute ? (office,signal,inspect=false)=>api("commute/locate",{
+        },book.serverDriving ? queryRoute : null,commute ? (office,signal,inspect=false)=>api("commute/locate",{
           method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(inspect?{office,inspect}:{office}),signal
-        }) : null,commute && !book.managedKey ? (body,signal)=>api("commute/service",{
-          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal
-        }) : null);
+        }) : null,commute && !book.managedKey ? {
+          queryRoute,
+          save:(body,signal)=>api("commute/service",{
+            method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal
+          })
+        } : null);
         status.remove();
       } else disposeReminders = view.mountReminders(host,book.items);
     } catch {
