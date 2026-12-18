@@ -1,4 +1,4 @@
-import {mountDrive} from "./family-onedrive.js?v=3";
+import {mountDrive} from "./family-onedrive.js?v=4";
 import {selectAlbums,validEntry,albumFields,photoBytes,photoLimit} from "./album-data.js";
 
 function node(tag,parent,text,cls) {

@@ -49,26 +49,45 @@ function makeMedia(host,access,active) {
     box.onkeydown=null;
     owner=undefined;
   }
-  async function image(el,item,size,signal) {
+  // A visible thumbnail can be reused in the viewer without another request.
+  // Its lifetime is the grid's AbortSignal. Large/original images live only
+  // until the viewer changes item or closes.
+  const thumbs=new WeakMap();
+  const messages={
+    host:"微软返回了未验证的图片域名，已停止加载。",
+    expired:"微软临时图片链接已失效，请重试。",
+    thumbnail:"OneDrive 暂无这张缩略图。",
+    media:"微软没有返回可显示的图片。",
+    decode:"浏览器无法解码这种图片。",
+    microsoft:"微软图片服务暂时不可用。",
+    network:"网络中断，请重试。"
+  };
+  const describe=e=>errorText[e.message]||messages[e.message]||messages.network;
+  async function image(item,size,signal) {
     const response=await fetch("/api/onedrive/preview",{
       method:"POST",cache:"no-store",signal,headers:{"Content-Type":"application/json"},
       body:JSON.stringify({ticket:item.ticket,size})
     });
-    if (!active() || signal.aborted) return;
-    if (response.status===401 || response.status===403) {access.lock();return}
-    if (!response.ok || !response.headers.get("Content-Type")?.startsWith("image/")) throw Error();
+    if (response.status===401 || response.status===403) {
+      if(active() && !signal.aborted)access.lock();
+      throw Error("path");
+    }
+    if (!response.ok)throw Error((await response.json().catch(()=>({}))).reason||"microsoft");
+    if (!response.headers.get("Content-Type")?.startsWith("image/"))throw Error("media");
     const blob=await response.blob();
-    if (!active() || signal.aborted) return;
+    signal.throwIfAborted();
     const src=URL.createObjectURL(blob);
-    signal.addEventListener("abort",()=>{
-      el.removeAttribute("src");
-      URL.revokeObjectURL(src);
-    },{once:true});
-    el.src=src;
+    const release=()=>URL.revokeObjectURL(src);
+    signal.addEventListener("abort",release,{once:true});
+    // Swap only decoded images. A failing original must not erase the preview.
+    const probe=new Image();
+    probe.src=src;
+    try {await probe.decode()}catch{release();throw Error("decode")}
+    signal.throwIfAborted();
+    return {src,size:response.headers.get("X-Preview-Size")||size};
   }
   function show(items,pos,signal) {
     if(!active() || signal.aborted)return;
-    // Reuse the same dialog while stepping, keeping the album beneath it.
     const last=box.querySelector("video");
     if(last) {last.pause();last.removeAttribute("src");last.load()}
     pictureLoad?.abort();
@@ -77,40 +96,80 @@ function makeMedia(host,access,active) {
     const item=items[pos],video=item.kind==="video";
     const bar=add(box,"div",undefined,"album-line");
     add(bar,"span",(pos+1)+" / "+items.length);
+    const label=add(bar,"small","");
     action(bar,"关闭 ×",close);
     const stage=add(box,"div",undefined,"drive-stage");
     const picture=add(stage,video?"video":"img");
-    const status=add(stage,"p","正在载入…");
-    const error=()=>{status.hidden=false;status.textContent="预览失败，请检查登录状态或文件格式。"};
-    picture.onerror=error;
-    function read(size) {
-      pictureLoad?.abort();
-      pictureLoad=new AbortController();
-      const {signal}=pictureLoad;
-      image(picture,item,size,signal).catch(()=>{if(!signal.aborted)error()});
-    }
-    if(video) {
-      picture.controls=true;
-      picture.playsInline=true;
-      picture.autoplay=true;
-      picture.onloadeddata=()=>status.hidden=true;
-      // Video seeking uses same-origin Range requests with a session-bound ticket.
-      picture.src="/api/onedrive/media?"+new URLSearchParams({ticket:item.ticket,size:"original"});
-    } else {
-      picture.alt=item.name;
-      picture.onload=()=>status.hidden=true;
-      read("large");
-    }
+    const status=add(box,"div","正在载入…","drive-progress");
+    status.setAttribute("role","status");
     const bottom=add(box,"div",undefined,"album-line");
     const prev=action(bottom,"‹ 上一张",()=>show(items,pos-1,signal));
     prev.disabled=pos===0;
     add(bottom,"span",item.name);
     const next=action(bottom,"下一张 ›",()=>show(items,pos+1,signal));
     next.disabled=pos===items.length-1;
-    if(!video)action(bottom,"查看原图",e=>{
-      status.hidden=false;status.textContent="正在载入原图…";
-      read("original");e.currentTarget.remove();
-    });
+    if(video) {
+      picture.controls=true;
+      picture.playsInline=true;
+      picture.autoplay=true;
+      picture.onloadeddata=()=>status.hidden=true;
+      picture.onerror=()=>{
+        status.hidden=false;
+        status.textContent="视频未能播放，请检查浏览器是否支持此编码。";
+        action(status,"重试",()=>show(items,pos,signal));
+      };
+      picture.src="/api/onedrive/media?"+new URLSearchParams({ticket:item.ticket,size:"original"});
+    } else {
+      picture.alt=item.name;
+      const zoom=action(bar,"放大",()=>{
+        const full=stage.classList.toggle("zoomed");
+        zoom.textContent=full?"适应窗口":"放大";
+        if(full)stage.scrollTo((stage.scrollWidth-stage.clientWidth)/2,(stage.scrollHeight-stage.clientHeight)/2);
+      });
+      picture.onclick=()=>zoom.click();
+      const original=action(bottom,"查看原图",()=>read("original"));
+      function display({src,size}) {
+        picture.src=src;
+        picture.hidden=false;
+        zoom.disabled=false;
+        label.textContent=size==="original"?"原图":size==="large"?"大图":"缩略图";
+      }
+      zoom.disabled=picture.hidden=true;
+      if(thumbs.has(item))display(thumbs.get(item));
+      const viewer=pictureLoad=new AbortController();
+      let loading;
+      async function read(size) {
+        loading?.abort();
+        const controller=loading=new AbortController();
+        viewer.signal.addEventListener("abort",()=>controller.abort(),{once:true});
+        status.hidden=false;
+        status.textContent=size==="original"?"正在载入原图…":"正在载入大图…";
+        original.disabled=size==="original";
+        try {
+          const result=await image(item,size,controller.signal);
+          if(!active() || controller.signal.aborted)return;
+          display(result);
+          // Keep this image alive while a higher-resolution one is requested.
+          loading=null;
+          status.hidden=true;
+          original.hidden=size==="original";
+        }catch(e) {
+          if(!active() || controller.signal.aborted)return;
+          original.disabled=false;
+          if(picture.hidden && thumbs.has(item))display(thumbs.get(item));
+          status.textContent=describe(e);
+          action(status,"重试",()=>read(size));
+        }
+      }
+      read("large");
+      let x,y;
+      stage.ontouchstart=e=>{x=y=null;if(e.touches.length===1)({clientX:x,clientY:y}=e.touches[0])};
+      stage.ontouchend=e=>{
+        if(x===null || stage.classList.contains("zoomed") || e.touches.length)return;
+        const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;
+        if(Math.abs(dx)>Math.max(55,Math.abs(dy)*1.5))(dx>0?prev:next).click();
+      };
+    }
     box.onkeydown=e=>{
       if(e.target===picture && video)return;
       if(e.key==="ArrowLeft")prev.click();
@@ -120,15 +179,33 @@ function makeMedia(host,access,active) {
   }
   box.oncancel=e=>{e.preventDefault();close()};
   function grid(parent,items,start,signal) {
+    const note=add(parent,"div","","drive-progress");
+    note.hidden=true;
     const el=add(parent,"div",undefined,"drive-grid");
-    const queue=[];
+    const queue=[],failed=[];
     let running=0;
     function pump(){
       while(running<4 && queue.length && !signal.aborted && active()){
-        const {thumb,item}=queue.shift();
+        const task=queue.shift(),{thumb,item}=task;
         running++;
-        image(thumb,item,"medium",signal).catch(()=>{
-          if(!signal.aborted)thumb.hidden=true;
+        image(item,"medium",signal).then(result=>{
+          if(signal.aborted || !active())return;
+          thumbs.set(item,result);
+          thumb.src=result.src;
+          thumb.hidden=false;
+          thumb.nextSibling.hidden=true;
+        }).catch(e=>{
+          if(signal.aborted || !active())return;
+          failed.push(task);
+          thumb.nextSibling.textContent="点开查看";
+          if(!note.hidden)return;
+          note.hidden=false;
+          note.textContent=describe(e);
+          action(note,"重试缩略图",()=>{
+            note.hidden=true;
+            queue.push(...failed.splice(0));
+            pump();
+          });
         }).finally(()=>{running--;pump()});
       }
     }
@@ -136,21 +213,24 @@ function makeMedia(host,access,active) {
       for (const {target,isIntersecting} of changes) {
         if(!isIntersecting)continue;
         observer.unobserve(target);
-        queue.push({thumb:target,item:items[+target.dataset.index]});
+        queue.push({thumb:target.firstChild,item:items[+target.dataset.index]});
       }
       pump();
     },{rootMargin:"100px"});
+    const visible=items.slice(start,start+pageSize);
     signal.addEventListener("abort",()=>{
       observer.disconnect();queue.length=0;
+      visible.forEach(item=>thumbs.delete(item));
       if(owner===signal)close();
     },{once:true});
-    items.slice(start,start+pageSize).forEach((item,i)=>{
+    visible.forEach((item,i)=>{
       const tile=action(el,"",()=>show(items,start+i,signal),"drive-tile");
       tile.setAttribute("aria-label",(item.kind==="video"?"播放 ":"查看 ")+item.name);
+      tile.dataset.index=start+i;
       const thumb=add(tile,"img");
-      thumb.alt=""; thumb.decoding="async"; thumb.dataset.index=start+i;
-      thumb.onerror=()=>{thumb.hidden=true};
-      observer.observe(thumb);
+      thumb.alt="";thumb.hidden=true;
+      add(tile,"small","载入中…");
+      observer.observe(tile);
       add(tile,"span",(item.kind==="video"?"▶ ":"")+item.name);
     });
   }

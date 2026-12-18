@@ -42,37 +42,62 @@ async function exchange(app,params) {
     expires:Date.now()+1000*(Number(data.expires_in)||3000)};
 }
 
+const redirects=[301,302,303,307,308];
 async function graphGet(access,url,accept="application/json") {
   if (!url.startsWith(graph+"/")) fail("path");
   const res=await fetch(url,{redirect:"manual",headers:{Authorization:"Bearer "+access,Accept:accept}});
   if (res.status===401 || res.status===403) fail("renew",428);
   if (res.status===404) fail("missing",404);
   if (res.status===429) fail("limit",429);
-  if (!res.ok && !(accept==="*/*" && res.status===302)) fail("microsoft",502);
+  if (!res.ok && !(accept==="*/*" && redirects.includes(res.status))) fail("microsoft",502);
   return res;
 }
 
 // Only a Graph-supplied CDN redirect can be used, never a URL from the browser.
 // Forward the requested byte range, but no session cookies or Authorization header.
 function isMediaHost(url) {
-  return url.protocol==="https:" && !url.port && !url.username && !url.password &&
-    [".1drv.com",".files.1drvusercontent.com",".storage.live.com",".onedrive.live.com",
-     ".microsoftpersonalcontent.com",".sharepoint.com"].some(s=>url.hostname.endsWith(s));
+  if(url.protocol!=="https:" || url.port || url.username || url.password)return false;
+  // Personal drives and migrated accounts use different thumbnail services.
+  return [".1drv.com",".files.1drvusercontent.com",".storage.live.com",".onedrive.live.com",
+    ".microsoftpersonalcontent.com",".sharepoint.com"].some(s=>url.hostname.endsWith(s)) ||
+    /^[a-z0-9-]+-mediap\.svc\.ms$/.test(url.hostname) || url.hostname==="mediap.svc.ms";
 }
-async function stream(req,access,target,kind) {
+async function cdn(location,range,base) {
+  let url;
+  try{url=new URL(location,base)}catch{fail("host",502)}
+  if(!isMediaHost(url))fail("host",502);
+  return fetch(url.href,{redirect:"manual",headers:range?{Range:range}:{}});
+}
+async function stream(req,access,target,kind,thumbnail) {
   const range=req.headers.get("Range");
   if (range && !/^bytes=(?:\d{1,16}-\d{0,16}|-\d{1,16})$/.test(range)) fail("range",416);
-  let res=await graphGet(access,target,"*/*");
-  for(let i=0;i<3 && [301,302,303,307,308].includes(res.status);i++){
-    const url=new URL(res.headers.get("Location"));
-    if (!isMediaHost(url)) fail("media",502);
-    res=await fetch(url.href,{redirect:"manual",headers:range?{Range:range}:{}});
+  let res=thumbnail ? await cdn(thumbnail,range) : await graphGet(access,target,"*/*");
+  for(let i=0;i<3 && redirects.includes(res.status);i++){
+    const location=res.headers.get("Location");
+    await res.body?.cancel();
+    if(!location)fail("host",502);
+    res=await cdn(location,range,res.url||target);
   }
-  const type=res.headers.get("content-type")?.split(";")[0].trim().toLowerCase()||"";
+  let type=res.headers.get("content-type")?.split(";")[0].trim().toLowerCase()||"";
+  if(type==="image/jpg")type="image/jpeg";
+  // Some thumbnail responses are labelled as downloads. Never guess a type
+  // from an extension or render HTML. Inspect only a bounded preview.
+  if(kind==="photo" && (thumbnail || target.includes("/thumbnails/")) && res.status===200 &&
+      (!type || type==="application/octet-stream") && Number(res.headers.get("Content-Length"))>0 &&
+      Number(res.headers.get("Content-Length"))<=4*1024*1024) {
+    const bytes=new Uint8Array(await res.arrayBuffer());
+    const starts=(...sig)=>sig.every((n,i)=>n===bytes[i]);
+    if(starts(255,216,255))type="image/jpeg";
+    if(starts(137,80,78,71,13,10,26,10))type="image/png";
+    if(starts(82,73,70,70) && String.fromCharCode(...bytes.subarray(8,12))==="WEBP")type="image/webp";
+    res=new Response(bytes,{headers:res.headers});
+  }
   const supported=kind==="video"?/^video\/(mp4|webm|ogg|quicktime|x-m4v|mpeg|x-msvideo)$/:
     /^image\/(jpeg|png|gif|webp|avif|heic|heif|bmp|tiff)$/;
   if (![200,206].includes(res.status) || !supported.test(type)) {
     await res.body?.cancel();
+    if(res.status===429)fail("limit",429);
+    if(res.status===403 || res.status===404)fail("expired",502);
     fail("media",res.status===416?416:415);
   }
   const out=new Headers({...headers,"Content-Type":type,"Cross-Origin-Resource-Policy":"same-origin",
@@ -81,6 +106,33 @@ async function stream(req,access,target,kind) {
     if(res.headers.has(key))out.set(key,res.headers.get(key));
   }
   return new Response(res.body,{status:res.status,headers:out});
+}
+
+// Keep both lookups relative to the bound folder, including after moves.
+// Never return a signed URL to the client or automatically download originals.
+async function previewImage(req,access,root,path,size) {
+  const thumbnails=itemUrl(root,path,"thumbnails");
+  let direct;
+  try {
+    return await stream(req,access,thumbnails+"/0/"+size+"/content","photo");
+  } catch(error) {
+    if(["renew","limit","range"].includes(error.message))throw error;
+    direct=error;
+  }
+  // Some Graph providers expose sizes only through a thumbnailSet.
+  const response=await graphGet(access,thumbnails);
+  const {value}=await response.json();
+  if(!Array.isArray(value))throw direct;
+  const choices=size==="large"?["large","medium","small"]:["medium","small","large"];
+  for(const variant of choices) {
+    const href=value.find(set=>typeof set?.[variant]?.url==="string")?.[variant].url;
+    if(!href)continue;
+    const res=await stream(req,access,thumbnails,"photo",href);
+    res.headers.set("X-Preview-Size",variant);
+    return res;
+  }
+  if(direct.message==="host")throw direct;
+  fail("thumbnail",422);
 }
 
 function typeOf(item) {
@@ -218,8 +270,8 @@ async function serve(req,env,readApp) {
     const size=preview?body.size:url.searchParams.get("size");
     if(preview && size==="original" && item.kind!=="photo") fail("input");
     if(!["medium","large","original"].includes(size))fail("input");
-    return stream(req,grant.access,itemUrl(data.root,item.path,
-      size==="original"?"content":"thumbnails/0/"+size+"/content"),size==="original"?item.kind:"photo");
+    if(size!=="original")return previewImage(req,grant.access,data.root,item.path,size);
+    return stream(req,grant.access,itemUrl(data.root,item.path,"content"),item.kind);
   }
   // A census needs only folder references and counts. Never serialize or
   // encrypt a separate media ticket for every file when just counting.

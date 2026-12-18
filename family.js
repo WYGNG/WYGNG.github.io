@@ -326,7 +326,7 @@ async function route() {
     status.setAttribute("role","status");
     const active=()=>token===request && authenticated;
     try {
-      const [view,book]=await Promise.all([import("./family-albums.js?v=4"),api("albums")]);
+      const [view,book]=await Promise.all([import("./family-albums.js?v=5"),api("albums")]);
       if (!active()) return;
       host.replaceChildren();
       disposeAlbums=view.mountAlbums(host,book,{

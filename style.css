@@ -197,4 +197,3 @@ body{isolation:isolate}.backdrop{z-index:-1}.bg-layer:first-child{background-ima
   .season-picker button[data-vista]{width:100%;padding:0}
   .season-picker button[data-vista="4"]{margin-left:0}
 }
-.nav-symbol .hearth{display:block;width:1.15em;height:1.15em;color:#865623;filter:drop-shadow(0 1px 0 #fff0bc)}

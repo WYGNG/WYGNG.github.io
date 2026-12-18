@@ -20,15 +20,27 @@ h1 span{position:absolute;left:100%;top:20%;transform:rotate(5deg)}
 #myDays{min-height:1.65em;font-size:17px;color:#ffebbd;letter-spacing:.08em}
 .volume{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
  padding:16px 8px;min-height:clamp(140px,18vh,178px);border:1px solid #d1b173;border-radius:12px;
- background:linear-gradient(145deg,#143e37ee,#082928df);box-shadow:0 7px 25px #06232240;transition:transform .25s}
+ isolation:isolate;overflow:hidden;background:#10342e;text-shadow:0 1px 5px #001c19;box-shadow:0 7px 25px #06232240;transition:transform .25s}
+.volume[href="#albums"]{--scene:url(assets/chapters/chapter-08.webp)}
+.volume[href="#feishu"]{--scene:url(assets/scroll-away.webp)}
+.volume[href="#couple"]{--scene:url(assets/spring.webp)}
+.volume[href="#reminders"]{--scene:url(assets/autumn.webp)}
+.volume[href="#commute"]{--scene:url(assets/shanghai.webp)}
+.volume[href="#journal"]{--scene:url(assets/chapters/chapter-06.webp)}
+.volume[href="#home"]{--scene:url(assets/chapters/chapter-01.webp)}
+.volume[href="#homecoming"]{--scene:url(assets/home-jiuhua.webp);background-position:right}
+.volume::before{content:"";position:absolute;inset:0;z-index:-1;
+ background:linear-gradient(180deg,#06272219,#0825214a 35%,#041d1ad9 84%,#051f1df2),var(--scene) center/cover}
+.volume[href="#homecoming"]::before{background-position:right}
 .volume::after{content:"";position:absolute;inset:6px;border:1px solid #d8b16a55;border-radius:7px;pointer-events:none}
 .volume svg{display:block;width:58px;height:58px;margin-bottom:12px;padding:12px;border:1px solid #ecd09585;border-radius:50%;
  color:#ffe4a6;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;fill:none;background:#ffffff06}
 .volume[href="#couple"] svg{background:#923e30;border-color:#f1c487}
 .volume strong{font:600 clamp(20px,2vw,26px)/1.6 KaiTi,serif;letter-spacing:.09em}
-.volume span{font-size:14px;color:#e1d3b5}
-.volume:is(:hover,:focus-visible){background:linear-gradient(145deg,#225348,#0d352e);border-color:#ffdb94}
-@media(prefers-reduced-motion:no-preference){.volume:hover{transform:translateY(-3px)}}
+.volume span{font-size:14px;color:#fff1cf}
+.volume svg{background:#0c332ede;box-shadow:0 3px 15px #041a186b}
+.volume:is(:hover,:focus-visible){border-color:#ffdb94}
+@media(prefers-reduced-motion:no-preference){.volume::before{transition:transform .6s}.volume:is(:hover,:focus-visible)::before{transform:scale(1.065)}.volume:hover{transform:translateY(-3px)}}
 @media(max-width:760px){
  #shelf nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
  .volume{padding:15px 6px;min-height:140px}
@@ -338,7 +350,8 @@ select{display:block;width:100%;background:#fffaf0;color:inherit;font:inherit;pa
 #shelf #vaultShelf[hidden],#archiveLink[hidden]{display:none}
 #vaultCover{margin:6vh auto;display:grid;justify-items:center;gap:10px;padding:34px 16px;
  width:min(100%,420px);background:linear-gradient(130deg,#153d36ed,#092622ee);border:3px double #cfb175;border-radius:12px;box-shadow:0 12px 40px #02191577}
-#vaultCover svg{width:66px;fill:none;stroke:#ffdf9a;stroke-width:1.5;stroke-linecap:round}
+#vaultCover b{display:grid;place-items:center;width:58px;aspect-ratio:1;border:4px double #ffd594;border-radius:7px;
+ background:#903e2d;color:#fff0c8;font:34px KaiTi,serif;transform:rotate(-5deg)}
 #vaultCover strong{font:26px KaiTi,serif;letter-spacing:.15em}
 #vaultCover span{font-size:15px;color:#e1d3b5}
 #archiveLink{display:inline-block;color:#ffeaac;text-decoration:underline;text-underline-offset:4px}

@@ -51,9 +51,12 @@ async function fixture(t){
       return mock.exchange?.()||Response.json({access_token:"ms-access",refresh_token:"ms-refresh",expires_in:mock.expiry||3600});
     }
     if(url.startsWith(graph+"/")){
-      if(url.endsWith("/content"))return Response.redirect(mock.cdn);
+      if(url.endsWith("/content"))return mock.content?.() || Response.redirect(mock.cdn);
+      if(url.endsWith("/thumbnails") && mock.thumbnails)return Response.json(mock.thumbnails);
       return Response.json(mock.listing(url));
     }
+    if(url.startsWith("https://test1-mediap.svc.ms/"))return new Response(new Uint8Array([255,216,255,1]),{
+      headers:{"Content-Type":"application/octet-stream","Content-Length":"4"}});
     if(url.startsWith("https://abc.files.1drv.com/"))return new Response("test",{
       status:206,headers:{"Content-Type":mock.type||"image/jpeg","Content-Range":"bytes 0-3/10"}});
     throw Error("unexpected request");
@@ -264,4 +267,45 @@ test("private preview refuses cross-site requests, mismatched sessions and origi
   assert.equal((await api("/preview",params,{headers:{cookie:await session()}})).status,400);
   assert.equal((await api("/preview",params,{headers:{"Sec-Fetch-Site":"cross-site"}})).status,403);
   assert.equal((await api("/preview",{ticket:items[1].ticket,size:"original"})).status,400);
+});
+
+test("private preview accepts Microsoft thumbnail servers and does not pass cookies or tokens",async t=>{
+  const {api,bind,mock,calls}=await fixture(t);
+  await bind();
+  const {items}=await json(await api("/list",{}));
+  const href="https://test1-mediap.svc.ms/transform/thumbnail?auth=sample";
+  mock.content=()=>Response.redirect(href,307);
+  const preview=()=>api("/preview",{ticket:items[0].ticket,size:"medium"});
+  const res=await preview();
+  assert.equal(res.status,200);
+  assert.equal(res.headers.get("content-type"),"image/jpeg");
+  assert.equal(res.headers.get("location"),null);
+  assert.deepEqual(calls.at(-1).options.headers,{});
+  assert.equal(calls.at(-1).options.redirect,"manual");
+  mock.content=()=>Response.redirect("https://test1-mediap.svc.ms.elsewhere.example/file");
+  assert.equal((await preview()).status,502);
+  assert.ok(!calls.some(c=>c.url.includes("elsewhere.example")));
+});
+
+test("a missing large thumbnail can use a smaller bound Graph thumbnailSet without revealing its URL",async t=>{
+  const {api,bind,mock,calls}=await fixture(t);
+  await bind();
+  const {items}=await json(await api("/list",{}));
+  mock.content=()=>new Response(null,{status:404});
+  mock.thumbnails={value:[{medium:{url:mock.cdn}}]};
+  const preview=()=>api("/preview",{ticket:items[0].ticket,size:"large"});
+  const res=await preview();
+  assert.equal(res.headers.get("x-preview-size"),"medium");
+  assert.equal(await res.text(),"test");
+  assert.match(calls.at(-2).url,/item!42:.*a%20b.jpg:.*thumbnails$/);
+  assert.deepEqual(calls.at(-1).options.headers,{});
+  assert.ok(!calls.some(c=>c.url.endsWith(".jpg:/content")));
+  mock.thumbnails.value[0].medium.url="https://evil.invalid/external";
+  assert.equal((await preview()).status,502);
+  assert.ok(!calls.some(c=>c.url.includes("evil.invalid")));
+  mock.thumbnails.value=[];
+  assert.equal((await preview()).status,422);
+  mock.content=()=>new Response(null,{status:429});
+  assert.equal((await preview()).status,429);
+  assert.ok(calls.at(-1).url.endsWith("/content"));
 });

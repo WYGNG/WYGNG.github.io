@@ -170,3 +170,12 @@ body:has(.drive-viewer[open]) {overflow:hidden}
   #albums .drive-pager {gap:5px;font-size:12px}
   #albums .drive-pager button {padding:6px;font-size:13px}
 }
+.drive-tile small {display:grid;place-items:center;height:112px;color:#e1ceac;background:linear-gradient(135deg,#24554b,#102e2b)}
+.drive-progress {margin:8px auto;text-align:center;color:#ffe7ae;font-size:14px}
+.drive-progress button {margin-left:10px}
+.drive-viewer .drive-stage {background:#051816;overflow:auto;max-height:67dvh;min-width:0;grid-template-columns:minmax(0,1fr);border-radius:6px}
+.drive-stage img {cursor:zoom-in}
+.drive-stage.zoomed {display:block}
+.drive-stage.zoomed img {max-height:none;max-width:none;min-width:160%;cursor:zoom-out}
+.drive-viewer .album-line small {font-size:13px;color:#ffda97}
+.drive-tile [hidden],.drive-stage [hidden],.drive-viewer [hidden],.drive-progress[hidden] {display:none}
