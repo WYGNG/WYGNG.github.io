@@ -30,6 +30,14 @@ function renderRow(list,event) {
   const title=add(info,"h3",event.title);
   if (event.group!=="纪念日") add(title,"span",event.relation || event.group);
   add(info,"small",event.original);
+  if(event.birthday && event.days>=0){
+    row.classList.add("with-lifetime");
+    date.setAttribute("aria-label",dateText(event.next));
+    const lived=add(row,"div","","life-days");
+    add(lived,"small","已走过");
+    add(lived,"strong",event.days.toLocaleString("zh-CN"));
+    lived.append(" 天");
+  }
   const right=add(row,"div","","reminder-count");
   countdown(right,event.until);
   if (event.birthday) add(right,"small",event.until?"将满 "+(event.age+1)+" 岁":"满 "+event.age+" 岁");
@@ -37,9 +45,9 @@ function renderRow(list,event) {
     add(right,"small",(event.age+Number(event.until>0))+" 周年");
 }
 
-export function mountReminders(host,items) {
+export function mountReminders(host,items,birthdays=false) {
   const filters=["全部","生日","节日","纪念日"];
-  let filter="全部",timer;
+  let filter=birthdays?"生日":"全部",timer;
   const root=document.createElement("div");
   root.innerHTML=`
     <div class="reminder-cover">
@@ -53,7 +61,7 @@ export function mountReminders(host,items) {
     <div class="paper">
       <div class="reminder-filters" role="group" aria-label="按类别筛选"></div>
       <ol class="reminder-list" aria-label="下一次到来日期"></ol>
-      <p class="reminder-note">按北京时间排列，每项显示下一次公历日期。农历生日按非闰月庆祝，提醒仅在本页显示。</p>
+      <p class="reminder-note">按北京时间显示下一次公历日期。人生天数从出生当天的 0 天算起，农历生日按出生当年的非闰月换算。</p>
     </div>`;
   const menu=root.querySelector(".reminder-filters");
   const list=root.querySelector("ol");
@@ -83,7 +91,7 @@ export function mountReminders(host,items) {
     if (first) {
       const titles=shown.filter(e=>e.next===first.next).map(e=>e.birthday?e.title+"的生日":e.title);
       const label=add(next,"div");
-      add(label,"small",first.until?"最近的日子":"就在今天");
+      add(label,"small",first.until?(filter==="生日"?"下一位寿星":"最近的日子"):"就在今天");
       add(label,"h3",titles.join(" · "));
       add(label,"time",dateText(first.next)).dateTime=first.next;
       countdown(add(next,"div","","next-number"),first.until);

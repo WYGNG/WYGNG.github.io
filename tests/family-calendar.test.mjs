@@ -46,3 +46,23 @@ test("父亲节、母亲节按星期日顺序计算，七夕取非闰月",()=>{
     for (const day of days) assert.equal(reminders([],day.next)[0].until,0);
   }
 });
+
+test("人生天数从出生当天起算，农历用出生年换算，跨闰日与北京时间零点连续递增",()=>{
+  const family=[
+    {kind:"birthdayLeft",day:"2024-02-10"},
+    {kind:"birthdayRight",day:"2024-01-01"},
+    {kind:"birthday",calendar:"lunar",day:"2024-01-01"}
+  ];
+  for(const [time,days] of [
+    ["2024-02-10T00:00:00+08:00",0],
+    ["2024-02-29T23:59:59+08:00",19],
+    ["2024-03-01T00:00:00+08:00",20],
+    ["2025-02-10T00:00:00+08:00",366]
+  ]){
+    const {today}=beijing(Date.parse(time));
+    const birthdays=reminders(family,today).filter(e=>e.birthday);
+    assert.deepEqual(birthdays.map(e=>e.days),[days,days,days]);
+  }
+  const winter={kind:"birthday",calendar:"lunar",day:"2023-12-30"};
+  assert.equal(occasion(winter,"2024-02-10").days,1);
+});

@@ -18,6 +18,7 @@ h1 span{position:absolute;left:100%;top:20%;transform:rotate(5deg)}
 #shelf nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.6vw,22px)}
 #shelf [hidden]{display:none}
 #myDays{min-height:1.65em;font-size:17px;color:#ffebbd;letter-spacing:.08em}
+#myDays a:hover{text-decoration:underline;text-underline-offset:5px}
 .volume{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
  padding:16px 8px;min-height:clamp(140px,18vh,178px);border:1px solid #d1b173;border-radius:12px;
  isolation:isolate;overflow:hidden;background:#10342e;text-shadow:0 1px 5px #001c19;box-shadow:0 7px 25px #06232240;transition:transform .25s}
@@ -217,6 +218,10 @@ select{display:block;width:100%;background:#fffaf0;color:inherit;font:inherit;pa
 .reminder-info h3 span{font:13px/1.5 KaiTi,serif;margin:0;color:#943f2f;border:1px solid #bd735c;border-radius:4px;padding:0 5px}
 .reminder-count{text-align:right;white-space:nowrap;font-size:14px;color:#27594c}
 .reminder-count strong{font:normal 26px/1.2 Georgia,serif}
+.life-days{color:#864127;font-size:14px;text-align:right;white-space:nowrap}
+.life-days strong{font:normal 27px/1.2 Georgia,serif;font-variant-numeric:tabular-nums}
+.life-days small{margin:0;font-size:13px}
+.with-lifetime .reminder-count{min-width:106px;border-left:1px solid #ceb37e99;margin-left:6px;padding-left:14px}
 .reminder-list .soon{background:#f8e9ce}
 .reminder-list .soon :is(.reminder-count,b){color:#9a3827}
 .reminder-note{margin:14px 0 0;font-size:13px;color:#745c3a}
@@ -228,11 +233,6 @@ select{display:block;width:100%;background:#fffaf0;color:inherit;font:inherit;pa
 .lunar-birth{color:#715f42;font-size:14px}
 .birthday time{letter-spacing:0;font-size:14px}
 @media(max-width:610px){
-
-
-
-
-
   #reminders{margin:18px auto}
   .reminder-nav,.reminder-next,.reminder-filters,.reminder-list li{gap:7px}
   .reminder-nav{font-size:13px}
@@ -252,12 +252,23 @@ select{display:block;width:100%;background:#fffaf0;color:inherit;font:inherit;pa
   .reminder-info h3{font-size:17px;gap:4px;letter-spacing:0}
   .reminder-info h3 span{font-size:11px;padding:0 3px}
   .reminder-count strong{font-size:21px}
+  .reminder-list .with-lifetime{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 4px;padding-inline:5px}
+  .with-lifetime .reminder-info{grid-area:1/1}
+  .with-lifetime .life-days{grid-area:1/2;font-size:13px}
+  .life-days strong{font-size:24px}
+  .with-lifetime time{width:auto;border:0;padding:0;font-size:12px;text-align:left}
+  .with-lifetime time :is(b,span){display:none}
+  .with-lifetime time::before{content:attr(aria-label)}
+  .with-lifetime .reminder-count{min-width:0;border:0;margin:0;padding:0}
+  .with-lifetime .reminder-count strong{font:inherit;font-weight:bold}
+  .with-lifetime .reminder-count small{display:inline;margin:0}
+  .with-lifetime .reminder-count small::before{content:" · "}
 }
 @media(max-width:365px){
   .reminder-filters{gap:4px}
   .reminder-filters button{font-size:13px}
   .reminder-filters span{margin-left:2px;font-size:12px}
-  .reminder-list time{width:70px}
+  .reminder-list li:not(.with-lifetime) time{width:70px}
   .reminder-list time span{white-space:nowrap;font-size:11px}
   .reminder-list b{font-size:13px}
   .birthday time,.birthday small,.lunar-birth{font-size:12px}

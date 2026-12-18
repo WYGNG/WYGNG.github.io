@@ -279,14 +279,19 @@ async function showDays(token) {
     const {days,untilMidnight}=await api("days");
     if (!active()) return;
     if (!Number.isInteger(days) || !(untilMidnight>0)) throw Error();
-    $("myDays").textContent="我的人生　·　已走过 "+days.toLocaleString("zh-CN")+" 天";
+    const link=document.createElement("a");
+    link.textContent="我的人生　·　已走过 "+days.toLocaleString("zh-CN")+" 天 ›";
+    link.href="#days";
+    link.title="查看家人的人生天数";
+    $("myDays").replaceChildren(link);
     dayTimer=setTimeout(()=>showDays(token),untilMidnight+100);
   } catch {
     if (active()) $("myDays").textContent="人生天数暂时无法读取";
   }
 }
 async function route() {
-  const name = location.hash.slice(1);
+  const birthdays = location.hash==="#days";
+  const name = birthdays ? "reminders" : location.hash.slice(1);
   if (!discard()) return history.replaceState(null,"","#"+volume);
   const token = ++request;
   closeEditor();
@@ -362,7 +367,7 @@ async function route() {
     const status = element("p",commute ? "正在展开通勤画卷…" : journey ? "正在展开归途画卷…" : "正在整理家人的日子…",host);
     status.setAttribute("role","status");
     try {
-      const [view,book] = await Promise.all([commute ? import("./commute.js?v=4") : journey ? import("./homecoming.js?v=10") : import("./family-reminders.js?v=2"),api(volume)]);
+      const [view,book] = await Promise.all([commute ? import("./commute.js?v=4") : journey ? import("./homecoming.js?v=10") : import("./family-reminders.js?v=3"),api(volume)]);
       if (token!==request) return;
       if (journey) {
         const root = document.createElement("div");
@@ -387,7 +392,7 @@ async function route() {
           method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({office}),signal
         }) : null);
         status.remove();
-      } else disposeReminders = view.mountReminders(host,book.items);
+      } else disposeReminders = view.mountReminders(host,book.items,birthdays);
     } catch {
       if (token===request) {
         if (journey) $("returnTrip")?.remove();
