@@ -104,6 +104,10 @@ function childrenUrl(root,path){
 
 async function serve(req,env,readApp) {
   const url=new URL(req.url), route=url.pathname;
+  // The OAuth callback is a top-level navigation from Microsoft. All other
+  // requests must come from the family origin, including video byte ranges.
+  const site=req.headers.get("Sec-Fetch-Site");
+  if (route!==callback && site && site!=="same-origin") fail("origin",403);
   const storage=env.DRIVE_STORE;
   if (!storage) fail("unavailable",503);
   const raw=await storage.get(slot);
@@ -180,8 +184,9 @@ async function serve(req,env,readApp) {
     if (item.session!==session)fail("path");
     return item;
   }
-  const media=route==="/api/onedrive/media";
-  const ticket=media?url.searchParams.get("ticket"):body.ticket;
+  const preview=route==="/api/onedrive/preview";
+  const media=preview || route==="/api/onedrive/media";
+  const ticket=media && !preview?url.searchParams.get("ticket"):body.ticket;
   const item=ticket ? await unpack(ticket):{path:[],kind:"folder",session};
   if (route==="/api/onedrive/choose") {
     if(data.root || !item.id || item.kind!=="folder" || !item.path.length || item.next)fail("path");
@@ -194,7 +199,7 @@ async function serve(req,env,readApp) {
     return reply({folder:null});
   }
   if(media) {
-    if(!data.root || !["photo","video"].includes(item.kind) || post)fail("path");
+    if(!data.root || !["photo","video"].includes(item.kind) || post!==preview)fail("path");
   } else if (route!=="/api/onedrive/list" || item.kind!=="folder")fail("path");
 
   let grant=data.grant;
@@ -210,25 +215,43 @@ async function serve(req,env,readApp) {
     }
   }
   if(media){
-    const size=url.searchParams.get("size");
+    const size=preview?body.size:url.searchParams.get("size");
+    if(preview && size==="original" && item.kind!=="photo") fail("input");
     if(!["medium","large","original"].includes(size))fail("input");
     return stream(req,grant.access,itemUrl(data.root,item.path,
       size==="original"?"content":"thumbnails/0/"+size+"/content"),size==="original"?item.kind:"photo");
   }
-  const response=await graphGet(grant.access,item.next||childrenUrl(data.root,item.path));
-  const page=await response.json();
-  if (!Array.isArray(page.value))fail("microsoft",502);
-  // Before binding, return only folder choices, never files or their metadata.
-  const items=await Promise.all(page.value.flatMap(row=>{
-    const kind=typeOf(row);
-    if(!kind || (!data.root && (kind!=="folder" || !row.id))) return [];
-    const path=[...item.path,row.name];
-    return [seal({session,kind,path,...(!data.root?{id:row.id}:{})})
-      .then(ticket=>({name:row.name,kind,ticket}))];
-  }));
-  const next=page["@odata.nextLink"];
-  if(next && !next.startsWith(graph+"/"))fail("path");
-  return reply({items,next:next?await seal({...item,next}):null});
+  // A census needs only folder references and counts. Never serialize or
+  // encrypt a separate media ticket for every file when just counting.
+  const summary=body.summary===true && !!data.root;
+  let next=item.next||childrenUrl(data.root,item.path),photos=0,videos=0;
+  const items=[];
+  for (let n=0;next && n<(summary?8:1);n++) {
+    const response=await graphGet(grant.access,next);
+    const page=await response.json();
+    if (!Array.isArray(page.value))fail("microsoft",502);
+    const rows=await Promise.all(page.value.flatMap(row=>{
+      const kind=typeOf(row);
+      if(!kind || (!data.root && (kind!=="folder" || !row.id))) return [];
+      if(summary && kind!=="folder") {
+        if(kind==="photo")photos++;else videos++;
+        return [];
+      }
+      const path=[...item.path,row.name];
+      return [seal({session,kind,path,...(!data.root?{id:row.id}:{})})
+        .then(ticket=>({name:row.name,kind,ticket}))];
+    }));
+    items.push(...rows);
+    next=page["@odata.nextLink"];
+    if(next && (typeof next!=="string" || !next.startsWith(graph+"/") ||
+        !new URL(next).pathname.endsWith("/children")))fail("path");
+  }
+  // Drop late results if the binding was changed while a long scan ran.
+  if (summary) {
+    const current=await storage.get(slot);
+    if (current!==raw && (!current || (await open(current)).version!==data.version))fail("changed",409);
+  }
+  return reply({items,next:next?await seal({...item,next}):null,...(summary?{photos,videos}:{})});
 }
 
 export async function oneDrive(req,env,readApp){

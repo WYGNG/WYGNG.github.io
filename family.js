@@ -310,7 +310,7 @@ async function route() {
     back.href="#shelf";
     const active=()=>token===request && authenticated;
     try {
-      const {mountWiki}=await import("./family-feishu.js");
+      const {mountWiki}=await import("./family-feishu.js?v=2");
       if (active()) disposeWiki=mountWiki(host,active,lock);
     } catch { if (active()) element("p","界面加载失败，请刷新重试。",host); }
     return;
@@ -324,7 +324,7 @@ async function route() {
     status.setAttribute("role","status");
     const active=()=>token===request && authenticated;
     try {
-      const [view,book]=await Promise.all([import("./family-albums.js"),api("albums")]);
+      const [view,book]=await Promise.all([import("./family-albums.js?v=3"),api("albums")]);
       if (!active()) return;
       host.replaceChildren();
       disposeAlbums=view.mountAlbums(host,book,{
@@ -421,6 +421,7 @@ function lock() {
   ++request;
   ++checkId;
   authenticated = false;
+  document.documentElement.classList.remove("privacy-cover");
   clearTimeout(expiry);
   clearTimeout(warning);
   data.clear();
@@ -452,6 +453,7 @@ async function checkSession() {
       return;
     }
     authenticated = true;
+    if(!document.hidden)document.documentElement.classList.remove("privacy-cover");
     $("feishuLink").hidden = $("albumsLink").hidden = $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = false;
     $("login").hidden = true;
     $("logout").hidden = false;
@@ -465,7 +467,7 @@ async function checkSession() {
     expiry = setTimeout(lock, remaining);
   } catch {
     if (id !== checkId) return;
-    if (authenticated && (volume==="albums" || volume==="feishu")) lock();
+    if (authenticated && (volume==="albums" || volume==="commute" || volume==="feishu")) lock();
     if (authenticated) return;
     $("notice").textContent = "无法确认登录状态，请检查网络后刷新。";
   }
@@ -473,14 +475,22 @@ async function checkSession() {
 if (cloud) {
   $("mode").textContent = "私人档案 · 仅授权账号可读写";
   $("login").textContent = "GitHub 登录";
+  const tabs=typeof BroadcastChannel==="function" ? new BroadcastChannel("family-lock") : null;
+  if(tabs)tabs.onmessage=e=>{if(e.data==="lock")lock()};
   $("logout").onclick = async () => {
     if (!discard()) return;
     lock();
+    tabs?.postMessage("lock");
     try { await api("logout",{method:"POST"}); location.replace("/family.html"); }
     catch { $("notice").textContent = "本页已锁定，退出未确认，请检查网络并重试。"; $("logout").hidden = false; }
   };
   document.addEventListener("visibilitychange",()=>{
-    if (!document.hidden && authenticated) checkSession();
+    if (!authenticated) return;
+    if(document.hidden && (volume==="albums" || volume==="commute")){
+      document.documentElement.classList.add("privacy-cover");
+      document.querySelectorAll("#albums video").forEach(v=>v.pause());
+    }
+    if (!document.hidden) checkSession();
   });
   window.addEventListener("pagehide",lock);
 }

@@ -234,3 +234,34 @@ test("Registration requests only delegated Files.Read and writes only an encrypt
   await assert.rejects(prepare(dir,null,graph),/已有加密配置/);
   assert.equal(calls.length,2);
 });
+
+test("summary pages return only counts and folder handles, resume via sealed continuation",async t=>{
+  const {api,bind,mock}=await fixture(t);
+  await bind();
+  let n=0;
+  mock.listing=()=>({value:[image("hidden.jpg"),image("hidden.mp4"),image("ignore.txt"),folder("id","folder")],
+    "@odata.nextLink":++n<9?graph+"/me/drive/items/item!42/children?$skiptoken="+n:null});
+  const batch=await json(await api("/list",{summary:true}));
+  assert.deepEqual([batch.photos,batch.videos,batch.items.length,n],[8,8,8,8]);
+  assert.ok(batch.next && batch.items.every(r=>r.kind==="folder"));
+  assert.doesNotMatch(JSON.stringify(batch),/hidden|ignore|skiptoken/);
+  const end=await json(await api("/list",{summary:true,ticket:batch.next}));
+  assert.deepEqual([end.photos,end.videos,end.next,n],[1,1,null,9]);
+  mock.listing=()=>({value:[],"@odata.nextLink":"https://outside.invalid/children"});
+  assert.equal((await api("/list",{summary:true})).status,400);
+});
+
+test("private preview refuses cross-site requests, mismatched sessions and original video POST",async t=>{
+  const {api,bind,session}=await fixture(t);
+  await bind();
+  const {items}=await json(await api("/list",{}));
+  const params={ticket:items[0].ticket,size:"large"};
+  const res=await api("/preview",params);
+  assert.equal(res.status,206);
+  assert.equal(res.headers.get("cache-control"),"no-store");
+  assert.equal(res.headers.get("cross-origin-resource-policy"),"same-origin");
+  assert.equal((await api("/preview",params,{headers:{cookie:""}})).status,401);
+  assert.equal((await api("/preview",params,{headers:{cookie:await session()}})).status,400);
+  assert.equal((await api("/preview",params,{headers:{"Sec-Fetch-Site":"cross-site"}})).status,403);
+  assert.equal((await api("/preview",{ticket:items[1].ticket,size:"original"})).status,400);
+});

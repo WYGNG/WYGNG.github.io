@@ -1,3 +1,4 @@
+import {directoryInfo,matchDirectories,filterDirectories} from "./drive-index.js";
 // Only authenticated family pages mount this view. Directory and media handles
 // are short-lived, session-bound references. Nothing is written to browser storage.
 function add(parent,tag,label,cls) {
@@ -20,7 +21,6 @@ function link(parent,label,url) {
   anchor.rel="noopener noreferrer";
   return anchor;
 }
-const normalize=s=>String(s).normalize("NFC").trim().toLowerCase();
 const errorText={
   renew:"微软授权需要更新，请重新授权。", client:"微软应用凭据已更改或过期，需要更新服务配置。",
   setup:"微软应用还没有完成注册。配置好后，点「连接 OneDrive」即可授权。",
@@ -33,74 +33,181 @@ const callbackText={
   invalid:"授权链接已过期，请重新连接。",client:errorText.client,
   failed:"微软未完成授权，请检查应用设置后重试。"
 };
-function mediaUrl(item,size){
-  return "/api/onedrive/media?"+new URLSearchParams({ticket:item.ticket,size});
-}
-function stopVideo(parent) {
-  for(const el of parent.querySelectorAll("video")){
-    el.pause();el.removeAttribute("src");el.load();
-  }
-}
-function mediaGrid(parent,items,open) {
-  const grid=add(parent,"div",undefined,"drive-grid");
-  items.forEach((item,i)=>{
-    const tile=action(grid,"",()=>open(items,i),"drive-tile");
-    tile.setAttribute("aria-label",(item.kind==="video"?"播放 ":"查看 ")+item.name);
-    const thumb=add(tile,"img");
-    thumb.loading="lazy";
-    thumb.alt="";
-    thumb.onerror=()=>{thumb.hidden=true};
-    thumb.src=mediaUrl(item,"medium");
-    add(tile,"span",(item.kind==="video"?"▶ ":"")+item.name);
-  });
-}
-function makeViewer(host) {
+// The browser gets image bytes, never a Graph URL. Release each blob URL
+// when its page, directory, dialog or session is closed.
+const pageSize=24;
+function makeMedia(host,access,active) {
   const box=add(host,"dialog",undefined,"drive-viewer");
   box.setAttribute("aria-label","云端影像");
-  const close=()=>{
-    stopVideo(box);
+  let pictureLoad,owner;
+  function close() {
+    pictureLoad?.abort();
+    const player=box.querySelector("video");
+    if(player) { player.pause(); player.removeAttribute("src"); player.load(); }
     if(box.open)box.close();
     box.replaceChildren();
     box.onkeydown=null;
-  };
-  box.oncancel=e=>{e.preventDefault();close()};
-  function show(items,pos){
-    stopVideo(box);
+    owner=undefined;
+  }
+  async function image(el,item,size,signal) {
+    const response=await fetch("/api/onedrive/preview",{
+      method:"POST",cache:"no-store",signal,headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ticket:item.ticket,size})
+    });
+    if (!active() || signal.aborted) return;
+    if (response.status===401 || response.status===403) {access.lock();return}
+    if (!response.ok || !response.headers.get("Content-Type")?.startsWith("image/")) throw Error();
+    const blob=await response.blob();
+    if (!active() || signal.aborted) return;
+    const src=URL.createObjectURL(blob);
+    signal.addEventListener("abort",()=>{
+      el.removeAttribute("src");
+      URL.revokeObjectURL(src);
+    },{once:true});
+    el.src=src;
+  }
+  function show(items,pos,signal) {
+    if(!active() || signal.aborted)return;
+    // Reuse the same dialog while stepping, keeping the album beneath it.
+    const last=box.querySelector("video");
+    if(last) {last.pause();last.removeAttribute("src");last.load()}
+    pictureLoad?.abort();
+    owner=signal;
     box.replaceChildren();
-    const item=items[pos], video=item.kind==="video";
+    const item=items[pos],video=item.kind==="video";
     const bar=add(box,"div",undefined,"album-line");
     add(bar,"span",(pos+1)+" / "+items.length);
     action(bar,"关闭 ×",close);
     const stage=add(box,"div",undefined,"drive-stage");
     const picture=add(stage,video?"video":"img");
     const status=add(stage,"p","正在载入…");
-    if(video){
+    const error=()=>{status.hidden=false;status.textContent="预览失败，请检查登录状态或文件格式。"};
+    picture.onerror=error;
+    function read(size) {
+      pictureLoad?.abort();
+      pictureLoad=new AbortController();
+      const {signal}=pictureLoad;
+      image(picture,item,size,signal).catch(()=>{if(!signal.aborted)error()});
+    }
+    if(video) {
       picture.controls=true;
       picture.playsInline=true;
       picture.autoplay=true;
       picture.onloadeddata=()=>status.hidden=true;
-    }else{
+      // Video seeking uses same-origin Range requests with a session-bound ticket.
+      picture.src="/api/onedrive/media?"+new URLSearchParams({ticket:item.ticket,size:"original"});
+    } else {
       picture.alt=item.name;
       picture.onload=()=>status.hidden=true;
+      read("large");
     }
-    picture.onerror=()=>{status.hidden=false;status.textContent="预览失败，请检查登录状态或文件格式。"};
-    picture.src=mediaUrl(item,video?"original":"large");
     const bottom=add(box,"div",undefined,"album-line");
-    action(bottom,"‹ 上一张",()=>show(items,pos-1)).disabled=pos===0;
+    const prev=action(bottom,"‹ 上一张",()=>show(items,pos-1,signal));
+    prev.disabled=pos===0;
     add(bottom,"span",item.name);
-    action(bottom,"下一张 ›",()=>show(items,pos+1)).disabled=pos===items.length-1;
+    const next=action(bottom,"下一张 ›",()=>show(items,pos+1,signal));
+    next.disabled=pos===items.length-1;
     if(!video)action(bottom,"查看原图",e=>{
       status.hidden=false;status.textContent="正在载入原图…";
-      picture.src=mediaUrl(item,"original");e.currentTarget.remove();
+      read("original");e.currentTarget.remove();
     });
     box.onkeydown=e=>{
       if(e.target===picture && video)return;
-      if(e.key==="ArrowLeft" && pos>0)show(items,pos-1);
-      if(e.key==="ArrowRight" && pos+1<items.length)show(items,pos+1);
+      if(e.key==="ArrowLeft")prev.click();
+      if(e.key==="ArrowRight")next.click();
     };
     if(!box.open)box.showModal();
   }
-  return {show,close};
+  box.oncancel=e=>{e.preventDefault();close()};
+  function grid(parent,items,start,signal) {
+    const el=add(parent,"div",undefined,"drive-grid");
+    const queue=[];
+    let running=0;
+    function pump(){
+      while(running<4 && queue.length && !signal.aborted && active()){
+        const {thumb,item}=queue.shift();
+        running++;
+        image(thumb,item,"medium",signal).catch(()=>{
+          if(!signal.aborted)thumb.hidden=true;
+        }).finally(()=>{running--;pump()});
+      }
+    }
+    const observer=new IntersectionObserver(changes=>{
+      for (const {target,isIntersecting} of changes) {
+        if(!isIntersecting)continue;
+        observer.unobserve(target);
+        queue.push({thumb:target,item:items[+target.dataset.index]});
+      }
+      pump();
+    },{rootMargin:"100px"});
+    signal.addEventListener("abort",()=>{
+      observer.disconnect();queue.length=0;
+      if(owner===signal)close();
+    },{once:true});
+    items.slice(start,start+pageSize).forEach((item,i)=>{
+      const tile=action(el,"",()=>show(items,start+i,signal),"drive-tile");
+      tile.setAttribute("aria-label",(item.kind==="video"?"播放 ":"查看 ")+item.name);
+      const thumb=add(tile,"img");
+      thumb.alt=""; thumb.decoding="async"; thumb.dataset.index=start+i;
+      thumb.onerror=()=>{thumb.hidden=true};
+      observer.observe(thumb);
+      add(tile,"span",(item.kind==="video"?"▶ ":"")+item.name);
+    });
+  }
+  return {grid,close};
+}
+
+// Both the directory view and the "choose for this album" picker use the same
+// bounded list. The view state can survive a trip into a subdirectory in memory.
+function directoryList(parent,rows,view,open,scanned=false) {
+  const tools=add(parent,"div",undefined,"drive-filters");
+  const years=add(tools,"select");
+  years.setAttribute("aria-label","目录年份");
+  years.add(new Option("全部年份",""));
+  const values=new Set(rows.map(r=>r.year));
+  for(const year of [...values].filter(Boolean).sort().reverse())years.add(new Option(year+" 年",year));
+  if(values.has(""))years.add(new Option("未标年份","other"));
+  years.value=view.year||"";
+  const search=add(tools,"input");
+  search.type="search";search.placeholder="搜日期、地点或目录";search.autocomplete="off";search.spellcheck=false;
+  search.setAttribute("aria-label","查找云端目录");
+  search.value=view.query||"";
+  const type=add(tools,"select");
+  type.hidden=!scanned;
+  type.setAttribute("aria-label","影像类型");
+  type.add(new Option("全部影像",""));
+  type.add(new Option("含照片","photo"));
+  type.add(new Option("含视频","video"));
+  type.value=view.type||"";
+  const list=add(parent,"div",undefined,"drive-folders");
+  const controls=add(parent,"div",undefined,"drive-pager");
+  function draw() {
+    const found=filterDirectories(rows,view);
+    const pages=Math.max(1,Math.ceil(found.length/12));
+    const page=view.page=Math.min(view.page||0,pages-1);
+    list.replaceChildren();
+    if (!found.length) add(list,"p","未找到匹配的目录。");
+    for(const row of found.slice(page*12,page*12+12)) {
+      const choice=action(list,"",()=>open(row),"drive-quiet");
+      const prefix=row.path.slice(0,-1).map(f=>f.name).join(" / ");
+      const label=row.day?row.day.replaceAll("-","."):"";
+      if(prefix || label)add(choice,"small",[prefix,label].filter(Boolean).join(" · "));
+      add(choice,"b",row.title);
+      if(row.photos!==undefined)add(choice,"small",row.photos+" 张 · "+row.videos+" 段");
+      choice.title=row.path.map(f=>f.name).join(" / ");
+    }
+    list.scrollTop=0;
+    controls.replaceChildren();
+    function turn(delta){view.page+=delta;draw()}
+    action(controls,"上一页",()=>turn(-1),"drive-quiet").disabled=!page;
+    add(controls,"span",found.length+" 个目录 · "+(page+1)+" / "+pages);
+    action(controls,"下一页",()=>turn(1),"drive-quiet").disabled=page+1>=pages;
+  }
+  search.oninput=years.onchange=type.onchange=()=>{
+    Object.assign(view,{query:search.value,year:years.value,type:type.value,page:0});
+    draw();
+  };
+  draw();
 }
 
 export function mountDrive(host,entries,access,onIndex) {
@@ -110,9 +217,11 @@ export function mountDrive(host,entries,access,onIndex) {
   const status=add(host,"p","","drive-status");
   status.setAttribute("role","status");
   const panel=add(host,"div");
-  const viewer=makeViewer(host);
+  let root,roots=[],available=[],catalog,views=[{},{}],expanded=false;
+  const manual=new Map();
   let state={}, navigation,scan, matches=new Map(), closed=false;
   const active=()=>!closed&&access.active();
+  const viewer=makeMedia(host,access,active);
   const currentUrl=new URL(location.href);
   const result=currentUrl.searchParams.get("drive");
   if(result){
@@ -149,7 +258,7 @@ export function mountDrive(host,entries,access,onIndex) {
     }
     if(renew || !state.connected)action(actions,renew?"重新授权":"连接 OneDrive",connect);
     if(state.connected){
-      action(actions,state.folder?"浏览相册":"选择目录",()=>browse([]));
+      action(actions,state.folder?"浏览相册":"选择目录",()=>state.folder?showCatalog():choose([]));
       if(state.folder)action(actions,"清点全部",census,"drive-quiet");
       action(actions,"管理",manage,"drive-quiet");
     }
@@ -158,12 +267,13 @@ export function mountDrive(host,entries,access,onIndex) {
     clear();
     const controller=navigation=new AbortController();
     try{
+      roots=available=[];root=catalog=null;views=[{},{}];manual.clear();
       state=await request("",null,controller.signal);
       matches.clear();onIndex(new Set());
       controls();
       status.textContent=message;
       if(!state.configured)status.textContent="正在等待微软应用注册。完成后点「检查连接」，就能前往微软授权。";
-      else if(state.connected && !state.folder)browse([]);
+      else if(state.connected && !state.folder)choose([]);
       else if(state.folder)await indexRoot(controller.signal);
       else if(!message)status.textContent="微软将授予网盘文件只读权限并允许续期。选定目录后，只展示该目录内的影像。";
     }catch(e){
@@ -199,128 +309,211 @@ export function mountDrive(host,entries,access,onIndex) {
     },"drive-quiet");
     link(line,"在微软撤销授权 ↗","https://account.live.com/consent/Manage");
   }
-  async function list(folder,signal){
-    const rows=[];
-    let ticket=folder?.ticket;
-    do{
-      const page=await request("/list",{ticket},signal);
-      rows.push(...page.items);
+  async function summary(row,signal) {
+    const folders=[];
+    let ticket=row?.ticket,photos=0,videos=0;
+    do {
+      const page=await request("/list",{ticket,summary:true},signal);
+      photos+=page.photos||0; videos+=page.videos||0;
+      for(const item of page.items) {
+        if(item.kind==="folder")folders.push(directoryInfo([...(row?.path||[]),item]));
+      }
       ticket=page.next;
-    }while(ticket);
-    return rows;
+    } while(ticket);
+    return {folders,photos,videos};
   }
-  function match(folders){
-    const byName=new Map();
-    for(const row of folders){
-      const key=normalize(row.name);
-      byName.set(key,byName.has(key)?null:row);
-    }
-    matches=new Map();
-    const owners=new Map();
-    for(const entry of entries){
-      const key=normalize(entry.folder||entry.title);
-      owners.set(key,owners.has(key)?null:entry.id);
-    }
-    for(const [key,id] of owners){
-      const folder=byName.get(key);
-      if(folder && id)matches.set(id,folder);
-    }
+  function rematch(){
+    matches=matchDirectories(entries,available);
+    for(const [id,folder] of manual)matches.set(id,folder);
     onIndex(new Set(matches.keys()));
   }
-  async function indexRoot(signal){
-    const rows=await list(null,signal);
-    const folders=rows.filter(item=>item.kind==="folder");
-    match(folders);
-    status.textContent="首层 "+folders.length+" 个目录，匹配 "+matches.size+" 册。清点全部可查找下层相册。";
+  function rootRow(counts){
+    return {name:state.folder,title:state.folder,path:[],year:"",day:"",...counts};
   }
-  async function browse(path){
+  async function indexRoot(signal){
+    status.textContent="正在读取首层目录…";
+    const {folders,photos,videos}=await summary(null,signal);
+    root=rootRow({photos,videos});
+    roots=available=folders;
+    rematch();
+    showCatalog();
+  }
+  async function choose(path) {
     clear();
-    const controller=navigation=new AbortController();
+    const {signal}=navigation=new AbortController();
     const top=add(panel,"div",undefined,"drive-actions");
-    if(path.length)action(top,"‹ 上一级",()=>browse(path.slice(0,-1)),"drive-quiet");
-    add(top,"strong",[state.folder||"OneDrive",...path.map(row=>row.name)].join(" / "));
-    action(top,"收起",clear,"drive-quiet");
-    if(!state.folder && path.length){
-      action(top,"使用此目录",async e=>{
-        e.currentTarget.disabled=true;
-        try{
-          await request("/choose",{ticket:path.at(-1).ticket},controller.signal);
-          await load();
-        }catch(error){report(error)}
-      });
-    }
+    if(path.length)action(top,"‹ 上一级",()=>choose(path.slice(0,-1)),"drive-quiet");
+    add(top,"strong",["OneDrive",...path.map(row=>row.name)].join(" / "));
+    if(path.length)action(top,"使用此目录",async e=>{
+      const button=e.currentTarget;
+      button.disabled=true;
+      try {
+        await request("/choose",{ticket:path.at(-1).ticket},signal);
+        await load();
+      } catch(error) { button.disabled=false;report(error); }
+    });
     status.textContent="正在读取目录…";
-    try{
-      const rows=await list(path.at(-1),controller.signal);
-      const folders=rows.filter(row=>row.kind==="folder"), media=rows.filter(row=>row.kind!=="folder");
-      status.textContent=state.folder?folders.length+" 个子目录 · "+media.length+" 个影像文件":
-        "仅列出文件夹。打开相册总目录后，点「使用此目录」。";
-      if(!rows.length)add(panel,"p",state.folder?"该目录下没有可展示的内容。":"没有下级目录。");
-      directoryList(folders.map(item=>({path:[...path,item]})));
-      if(media.length)mediaGrid(panel,media,viewer.show);
+    try {
+      const {folders}=await summary({path,ticket:path.at(-1)?.ticket},signal);
+      status.textContent="只显示文件夹。打开相册总目录后，点「使用此目录」。";
+      if(folders.length)directoryList(panel,folders,{},row=>choose(row.path));
+      else add(panel,"p","没有下级目录。");
     }catch(e){report(e)}
   }
-  function directoryList(folders){
-    if(!folders.length)return;
-    const search=add(panel,"input");
-    search.type="search";search.placeholder="查找目录";search.autocomplete="off";search.spellcheck=false;
-    search.setAttribute("aria-label","查找云端目录");
-    const items=add(panel,"div",undefined,"drive-folders");
-    function filter(){
-      items.replaceChildren();
-      for(const row of folders){
-        const name=row.path.map(item=>item.name).join(" / ")||state.folder;
-        if(!normalize(name).includes(normalize(search.value)))continue;
-        const button=action(items,name,()=>browse(row.path),"drive-quiet");
-        if(row.count)add(button,"small",row.count);
-      }
+  function showCatalog() {
+    if(!root)return;
+    clear();
+    const {signal}=navigation=new AbortController();
+    const top=add(panel,"div",undefined,"drive-actions");
+    const all=!!catalog && expanded;
+    status.textContent=(all?catalog.summary:"首层 "+roots.length+" 个目录")+" · 匹配 "+matches.size+" 册";
+    if(catalog)action(top,all?"只看首层":"全部影像目录",()=>{expanded=!expanded;showCatalog()});
+    if(!all && (root.photos || root.videos))action(top,"首层散图与视频",()=>open(root));
+    action(top,"刷新首层",()=>load(),"drive-quiet");
+    action(top,"收起",clear,"drive-quiet");
+    if(!roots.length && !root.photos && !root.videos)add(panel,"p","没有可显示的相册。");
+    function open(row) {
+      panel.replaceChildren();
+      status.textContent="";
+      folderView(panel,row,signal,showCatalog);
     }
-    search.oninput=filter;
-    filter();
+    if(all || roots.length)directoryList(panel,all?catalog.rows:roots,views[+all],open,all);
+    add(panel,"small",catalog?"清点与手动关联仅本次有效。":"按日期和标题匹配。点「清点全部」可查找下层目录和视频。");
   }
   async function census(){
     clear();
-    const controller=scan=new AbortController();
-    const stop=action(panel,"停止清点",()=>controller.abort(),"drive-quiet");
-    const queue=[[]],folders=[];
+    const {signal}=scan=new AbortController();
+    const stop=action(panel,"停止清点",()=>{if(root)showCatalog();else load()},"drive-quiet");
+    const queue=[rootRow({})],rows=[];
     let photos=0,videos=0,incomplete=0;
     try{
       for(let i=0;i<queue.length;i++){
-        const path=queue[i];
-        status.textContent="正在清点第 "+(i+1)+" 个目录 · "+photos+" 张照片 · "+videos+" 段视频";
-        let rows;
-        try{rows=await list(path.at(-1),controller.signal)}
-        catch(e){if(e.message==="missing"){incomplete++;continue}throw e}
-        const p=rows.filter(r=>r.kind==="photo").length,v=rows.filter(r=>r.kind==="video").length;
-        photos+=p;videos+=v;
-        if(p+v)folders.push({name:path.at(-1)?.name||state.folder,ticket:path.at(-1)?.ticket,path,count:p+" 张 · "+v+" 段"});
-        for(const item of rows)if(item.kind==="folder")queue.push([...path,item]);
+        const row=queue[i];
+        status.textContent="清点 "+(i+1)+" / "+queue.length+" 个目录 · "+photos+" 张照片 · "+videos+" 段视频";
+        let counts;
+        try{counts=await summary(row,signal)}
+        catch(e){if(e.message==="missing" && i){incomplete++;continue}throw e}
+        photos+=row.photos=counts.photos;
+        videos+=row.videos=counts.videos;
+        if(row.photos || row.videos)rows.push(row);
+        queue.push(...counts.folders);
       }
-      match(folders);
-      status.textContent=folders.length+" 个影像目录 · "+photos+" 张照片 · "+videos+" 段视频 · 匹配 "+matches.size+" 册"+
-        (incomplete?" · "+incomplete+" 个目录未读，结果不完整":"");
-      add(panel,"small","按文件扩展名统计，每个文件计一次。本次匹配只在当前页面有效。");
-      directoryList(folders);
+      root=queue[0];
+      available=queue.slice(1).filter(row=>row.photos!==undefined);
+      roots=available.filter(row=>row.path.length===1);
+      for(const [id,old] of manual){
+        const found=available.find(r=>r.path.length===old.path.length && r.path.every((v,i)=>v.name===old.path[i].name));
+        if(found)manual.set(id,found);else manual.delete(id);
+      }
+      rematch();
+      catalog={rows,summary:rows.length+" 个影像目录 · "+photos+" 张照片 · "+videos+" 段视频"+
+        (incomplete?" · "+incomplete+" 个目录未读":"")};
+      views=[{},{}];
+      expanded=true;
+      showCatalog();
     }catch(e){
-      if(controller.signal.aborted && scan===controller && stop.isConnected)status.textContent="已停止清点。";
-      else report(e);
+      report(e);
+      if(!signal.aborted && root)action(panel,"返回目录",showCatalog);
     }finally{stop.remove()}
   }
-  load(callbackText[result]||"");
+
+  // Keep Graph pagination separate from the small, visible grid. A sparse
+  // media filter may need extra metadata pages, never extra image bytes.
+  function folderView(parent,initial,signal,back) {
+    let listing,grid;
+    const stop=()=>{listing?.abort();grid?.abort()};
+    signal.addEventListener("abort",stop,{once:true});
+    function visit(row) {
+      stop();
+      parent.replaceChildren();
+      const top=add(parent,"div",undefined,"drive-actions");
+      if(back)action(top,"‹ 返回目录",back,"drive-quiet");
+      if(row.path.length>initial.path.length || (back && row.path.length>1)) {
+        action(top,"上一级",()=>visit(directoryInfo(row.path.slice(0,-1))),"drive-quiet");
+      }
+      add(top,"strong",row.path.map(f=>f.name).join(" / ")||row.name);
+      const select=add(top,"select");
+      select.setAttribute("aria-label","按文件类型筛选");
+      for(const [label,type] of [["照片与视频",""],["仅照片","photo"],["仅视频","video"]])select.add(new Option(label,type));
+      const note=add(parent,"p");
+      note.setAttribute("role","status");
+      const sub=add(parent,"div"),tiles=add(parent,"div"),pager=add(parent,"div",undefined,"drive-pager");
+      const files=[],folders=[],folderState={};
+      let next=row.ticket,done=false,page=0;
+      const {signal:current}=listing=new AbortController();
+      const filter=()=>select.value?files.filter(f=>f.kind===select.value):files;
+      async function draw() {
+        grid?.abort(); tiles.replaceChildren();pager.replaceChildren();
+        select.disabled=true;
+        note.textContent="正在读取影像…";
+        let found=filter();
+        try {
+          while(!done && found.length<(page+1)*pageSize){
+            const res=await request("/list",{ticket:next},current);
+            for(const item of res.items) {
+              if(item.kind!=="folder")files.push(item);
+              else if(row.path.length)folders.push(directoryInfo([...row.path,item]));
+            }
+            next=res.next;
+            done=!next;
+            found=filter();
+          }
+        } catch(e) {
+          if(current.aborted || !active())return;
+          note.textContent=errorText[e.message]||"读取失败，请稍后重试。";
+          action(pager,"重试",draw);
+          return;
+        } finally {select.disabled=false}
+        sub.replaceChildren();
+        if(folders.length)directoryList(sub,folders,folderState,visit);
+        if(done)page=Math.min(page,Math.max(0,Math.ceil(found.length/pageSize)-1));
+        note.textContent=found.length?(done?"共 ":"已读取 ")+found.length+" 项"+(done?"":" · 翻页继续读取"):"当前目录下没有相符影像。";
+        if(!found.length)return;
+        grid=new AbortController();
+        viewer.grid(tiles,found,page*pageSize,grid.signal);
+        action(pager,"上一页",()=>{page--;draw()},"drive-quiet").disabled=page===0;
+        add(pager,"span","第 "+(page+1)+" 页"+(done?" / 共 "+Math.ceil(found.length/pageSize)+" 页":""));
+        action(pager,"下一页",()=>{page++;draw()},"drive-quiet").disabled=done && (page+1)*pageSize>=found.length;
+      }
+      select.onchange=()=>{page=0;draw()};
+      draw();
+    }
+    visit(initial);
+    return ()=>{stop();signal.removeEventListener("abort",stop)};
+  }
+
+  const ready=load(callbackText[result]||"");
   return {
-    gallery(parent,row,signal){
-      const folder=matches.get(row.id);
-      if(!folder)return;
+    reindex:rematch,
+    async gallery(parent,row,signal){
+      await ready;
+      if(!active() || signal.aborted || !root)return;
       const area=add(parent,"div",undefined,"drive-linked");
-      const info=add(area,"p","正在读取 OneDrive 影像…");
-      list(folder,signal).then(items=>{
-        const media=items.filter(r=>r.kind!=="folder");
-        info.textContent="OneDrive · "+media.length+" 个影像文件";
-        if(media.length)mediaGrid(area,media,viewer.show);
-      }).catch(()=>{if(!signal.aborted)info.textContent="云端目录暂时无法读取，请回到相簿刷新授权。"});
+      let stop;
+      function render(pick=false) {
+        stop?.();
+        area.replaceChildren();
+        const folder=matches.get(row.id);
+        const tools=add(area,"div",undefined,"drive-actions");
+        add(tools,"small",manual.has(row.id)?"OneDrive · 本次关联":"OneDrive");
+        if(pick) {
+          action(tools,"取消",()=>render(),"drive-quiet");
+          add(area,"p","选择本次要看的目录。离开相簿后清除关联。");
+          const query=row.day.length===10 && available.some(f=>f.day===row.day)?row.day:"";
+          directoryList(area,available,{query},choice=>{
+            manual.set(row.id,choice);rematch();render();
+          });
+          return;
+        }
+        action(tools,folder?"切换目录":"选择云端目录",()=>render(true),"drive-quiet");
+        if(manual.has(row.id))action(tools,"取消关联",()=>{manual.delete(row.id);rematch();render()},"drive-quiet");
+        if(folder)stop=folderView(add(area,"div"),folder,signal);
+      }
+      render();
     },
     dispose(){
-      closed=true;clear();matches.clear();host.replaceChildren();
+      closed=true;clear();matches.clear();manual.clear();
+      roots=available=[];root=catalog=null;views=[{},{}];host.replaceChildren();
     }
   };
 }

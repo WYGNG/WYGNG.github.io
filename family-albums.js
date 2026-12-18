@@ -1,4 +1,4 @@
-import {mountDrive} from "./family-onedrive.js";
+import {mountDrive} from "./family-onedrive.js?v=3";
 import {selectAlbums,validEntry,albumFields,photoBytes,photoLimit} from "./album-data.js";
 
 function node(tag,parent,text,cls) {
@@ -275,6 +275,7 @@ export function mountAlbums(host,book,access) {
         book.sha=saved.sha;
         access.change(false);
         options();
+        drive.reindex();
         if (row) render(false,true); else choose(null);
         open(item);
       } catch(e) {

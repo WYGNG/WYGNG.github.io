@@ -147,3 +147,27 @@ body:has(.drive-viewer[open]) {overflow:hidden}
 .chapter-picker label{margin:0;max-width:100%;font-weight:600}
 .chapter-picker select{font:inherit;background:#fffbef;border:1px solid #bea06a;border-radius:5px;padding:8px;color:inherit;max-width:100%}
 .chapter-picker a{color:#8d402c;text-decoration:underline;text-underline-offset:4px}
+.drive-filters,.drive-pager {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 6px}
+.drive-pager {justify-content:center;font:14px/1.6 system-ui,sans-serif}
+.drive-pager button:disabled {opacity:.5}
+#albums .drive-filters input {flex:1 1 14em;min-width:0;margin:0}
+#albums :is(.drive-filters,.drive-actions) select {width:auto;min-width:0;max-width:100%;margin:0;font-size:15px}
+#albums .drive-folders {grid-template-columns:repeat(3,minmax(0,1fr))}
+#albums .drive-folders button {background:#fffbee9c;border:1px solid #bfaa77;color:var(--ink);padding:10px;min-width:0}
+#albums .drive-folders button:hover {background:#fffdf6;border-color:var(--ink)}
+.drive-folders button::before {display:none}
+#albums .drive-folders :is(small,b) {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0}
+.drive-folders small {font-size:13px;letter-spacing:.02em}
+.drive-linked {margin:14px auto;padding:10px 0;border-block:1px solid #bea16480}
+.drive-linked .drive-quiet {padding:5px 10px;background:transparent;color:var(--ink);font-size:14px}
+.drive-linked .drive-actions {margin:6px 0}
+.drive-linked .drive-actions strong {flex:1 1 10em}
+.drive small {color:#555d43}
+@media(max-width:680px){
+  #albums .drive-folders {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #albums .drive-filters input {order:-1;flex-basis:100%}
+  #albums .drive-filters select {flex:1;font-size:14px;padding:8px 4px}
+  #albums .drive-pager {gap:5px;font-size:12px}
+  #albums .drive-pager button {padding:6px;font-size:13px}
+}
+.privacy-cover body>* , .privacy-cover dialog[open] {visibility:hidden!important}
