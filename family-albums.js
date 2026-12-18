@@ -1,3 +1,4 @@
+import {mountDrive} from "./family-onedrive.js";
 import {selectAlbums,validEntry,albumFields,photoBytes,photoLimit} from "./album-data.js";
 
 function node(tag,parent,text,cls) {
@@ -48,6 +49,7 @@ export function mountAlbums(host,book,access) {
       <div class="album-line"><p class="album-totals"></p><button class="album-add">＋ 新建相册</button></div>
     </div>
     <div class="album-paper">
+      <section class="drive" aria-label="OneDrive 云端相册"></section>
       <div class="album-stories" role="group" aria-label="回忆专题"></div>
       <p class="album-story" hidden></p>
       <div class="album-controls">
@@ -73,6 +75,7 @@ export function mountAlbums(host,book,access) {
   const query=get('[type="search"]'),[year,category]=host.querySelectorAll("select"),photos=get('[type="checkbox"]');
   const topics=get(".album-stories"),intro=get(".album-story"),random=get(".album-random");
   const batch=18;
+  let linked=new Set();
   let story=null,visible=[],limit=batch,loading,busy=false;
 
   function populate(select,label,values) {
@@ -96,7 +99,7 @@ export function mountAlbums(host,book,access) {
     if (!extend && !keepPage) limit=batch;
     visible=selectAlbums(index,{
       query:query.value,year:year.value,category:category.value,story,
-      photos:photos.checked ? illustrated : null
+      photos:photos.checked ? new Set([...illustrated,...linked]) : null
     });
     get(".album-count").textContent="共 "+visible.length+" 册";
     random.disabled=!visible.length;
@@ -115,7 +118,7 @@ export function mountAlbums(host,book,access) {
       const card=button(group.lastElementChild,"",()=>open(entry),"album-card");
       const line=node("span",card,undefined,"album-line");
       node("small",line,entry.day.length===4?"仅年份":entry.day.length===7?entry.day.slice(5)+" 月":entry.day.slice(5).replace("-"," · "));
-      node("small",line,illustrated.has(entry.id)?"有照片":entry.id);
+      node("small",line,linked.has(entry.id)?"云端目录":illustrated.has(entry.id)?"有照片":entry.id);
       node("strong",card,entry.title);
       node("span",card,[entry.category,entry.tags].filter(Boolean).join(" · "),"album-kind");
     }
@@ -140,6 +143,11 @@ export function mountAlbums(host,book,access) {
   get(".album-add").onclick=()=>open(null);
   options();
   choose(null);
+  const drive=mountDrive(get(".drive"),index.entries,access,ids=>{
+    linked=ids;
+    if(!photos.disabled)photos.parentElement.lastChild.textContent=linked.size?" 只看有照片或云端目录的相册":" 只看有照片的相册";
+    render(false,true);
+  });
 
   function readableError(e) {
     return e.name==="Error" ? e.message : "操作失败，请重试。";
@@ -176,6 +184,7 @@ export function mountAlbums(host,book,access) {
     button(meta,"编辑记录",()=>{if (!busy && access.discard()) {access.change(false);open(row,true)}});
     if (row.folder && row.folder!==row.title) node("small",content,"原文件夹名 · "+row.folder);
     if (row.note) node("p",content,row.note,"album-note");
+    drive.gallery(content,row,signal);
     const gallery=node("div",content,undefined,"album-gallery");
     gallery.textContent="正在读取照片…";
     const pos=visible.indexOf(row);
@@ -380,6 +389,7 @@ export function mountAlbums(host,book,access) {
   }
 
   return ()=>{
+    drive.dispose();
     loading?.abort();
     if (panel.open) panel.close();
     panel.replaceChildren();

@@ -1,3 +1,5 @@
+import {encoder,decoder,random,base64,unbase,url64,crypt,cookie,getCookie,reply,redirect} from "./vault-tools.mjs";
+import {oneDrive} from "./onedrive.mjs";
 import {albumId,editAlbum,photoBytes,photoLimit,validAlbumIndex} from "../album-data.js";
 import {drivingRoute} from "./amap-route.mjs";
 import {validPoint,isShare} from "../place-points.js";
@@ -7,48 +9,6 @@ import {attachShares,resolveShare} from "./amap-share.mjs";
 const repo = "https://api.github.com/repos/WYGNG/WYGNG-private";
 const owner = 36793022;
 const books = ["home","records","journal","couple","reminders","homecoming","albums"];
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-const random = n => crypto.getRandomValues(new Uint8Array(n));
-function base64(bytes) {
-  if (bytes.toBase64) return bytes.toBase64();
-  let s="";
-  for(let i=0;i<bytes.length;i+=8192) s+=String.fromCharCode(...bytes.subarray(i,i+8192));
-  return btoa(s);
-}
-function unbase(s) {
-  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);
-  const raw=atob(s);
-  const bytes=new Uint8Array(raw.length);
-  for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
-  return bytes;
-}
-const url64 = b=>base64(b).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
-async function crypt(secret, purpose, value, decrypt=false) {
-  const key = await crypto.subtle.importKey("raw",unbase(secret),"AES-GCM",false,["encrypt","decrypt"]);
-  const bytes = decrypt ? unbase(value) : encoder.encode(JSON.stringify(value));
-  const iv = decrypt ? bytes.slice(0,12) : random(12);
-  const params = {name:"AES-GCM",iv,additionalData:encoder.encode(purpose)};
-  if(decrypt) return JSON.parse(decoder.decode(await crypto.subtle.decrypt(params,key,bytes.subarray(12))));
-  const cipher = await crypto.subtle.encrypt(params,key,bytes);
-  const result = new Uint8Array(12+cipher.byteLength);
-  result.set(iv);result.set(new Uint8Array(cipher),12);
-  return base64(result);
-}
-function cookie(name,value,seconds) {
-  return "__Host-"+name+"="+value+"; Secure; HttpOnly; Path=/; SameSite=Lax; Max-Age="+seconds;
-}
-function getCookie(req,name) {
-  const prefix="__Host-"+name+"=";
-  return req.headers.get("Cookie")?.split(/;\s*/).find(s=>s.startsWith(prefix))?.slice(prefix.length);
-}
-const headers = {"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY"};
-const reply = (data,status=200)=>Response.json(data,{status,headers});
-function redirect(location,...cookies) {
-  const res = new Response(null,{status:303,headers:{...headers,location}});
-  for(const c of cookies) res.headers.append("Set-Cookie",c);
-  return res;
-}
 async function github(token,url,options={}) {
   return fetch(url,{redirect:"manual",...options,headers:{
     Authorization:"Bearer "+token,"User-Agent":"yugang-family",
@@ -250,6 +210,21 @@ async function albumsRequest(req,token,secret,id) {
   return reply({id:updatedId,sha:empty?null:(await saved.json()).content.sha});
 }
 
+// Only the server decrypts the app registration. Grant/refresh tokens live in
+// the Durable Object and never go to GitHub, even in encrypted form.
+async function driveApp(token,env) {
+  const file=await github(token,repo+"/contents/albums/onedrive.enc?ref=main");
+  if(file.status===404)return null;
+  if(!file.ok)throw Error("registration");
+  const {size,content}=await file.json();
+  if(!content || size>8192)throw Error("registration");
+  const envelope=decoder.decode(unbase(content));
+  if(!envelope.startsWith("transfer1."))throw Error("registration");
+  const app=await readImport(env.DATA_KEY,envelope,"onedrive-app-v1");
+  if(app.origin!==env.ORIGIN)throw Error("registration");
+  return app;
+}
+
 async function handle(req,env) {
   const {pathname,origin,searchParams}=new URL(req.url);
   if(origin!==env.ORIGIN) return reply({},403);
@@ -296,20 +271,26 @@ async function handle(req,env) {
     const session=await crypt(env.SESSION_KEY,"session",{token,expires:Date.now()+1800000});
     return redirect("/family.html#"+flow.book,cookie("session",session,1800),cookie("flow","",0));
   }
-  if(pathname==="/api/logout" && req.method==="POST")
-    return new Response("{}",{headers:{...headers,"Set-Cookie":cookie("session","",0)}});
+  if(pathname==="/api/logout" && req.method==="POST") {
+    const response=reply({});
+    response.headers.append("Set-Cookie",cookie("session","",0));
+    response.headers.append("Set-Cookie",cookie("msflow","",0));
+    return response;
+  }
   const drive=pathname==="/api/homecoming/drive";
   if (drive && req.method!=="POST") return reply({},405);
   const editPoints=pathname==="/api/homecoming/points";
   if (editPoints && req.method!=="PUT") return reply({},405);
   const photos=pathname.match(/^\/api\/albums\/(L[0-9]{4})\/photos$/);
-  const book=photos?"albums":(editPoints || drive)?"homecoming":pathname.slice(5);
+  const microsoft=pathname==="/auth/onedrive/callback" || pathname==="/api/onedrive" || pathname.startsWith("/api/onedrive/");
+  const book=photos||microsoft?"albums":(editPoints || drive)?"homecoming":pathname.slice(5);
   if (!books.includes(book) && book!=="rooms") return reply({},404);
   const session=await readSession(req,env,"session");
   if(!session) return reply({},401);
   const token=session.token;
   const info=await github(token,repo);
   if(!info.ok || (await info.json()).private!==true) return reply({},403);
+  if (microsoft) return oneDrive(req,env,()=>driveApp(token,env));
   if (book==="albums") return albumsRequest(req,token,env.DATA_KEY,photos?.[1]);
   if (drive) {
     if (!env.AMAP_WEB_SERVICE_KEY) return reply({},404);

@@ -294,7 +294,7 @@ async function route() {
       if (!active()) return;
       host.replaceChildren();
       disposeAlbums=view.mountAlbums(host,book,{
-        active, discard,
+        active, discard, lock,
         change(value) { if (active()) dirty=value; },
         photos(id,signal) { return api("albums/"+id+"/photos",{signal}); },
         async save(id,patch) {

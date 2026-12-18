@@ -46,7 +46,7 @@ export class FamilyVault {
     const config=await this.storage.get('config');
     if (config) {
       if (pathname==='/setup' || pathname==='/setup/callback') return install(config.slug);
-      return worker.fetch(request,{...config,ORIGIN,AMAP_WEB_SERVICE_KEY:this.amapKey});
+      return worker.fetch(request,{...config,ORIGIN,AMAP_WEB_SERVICE_KEY:this.amapKey,DRIVE_STORE:this.storage});
     }
     if (request.method!=='GET') return page('服务尚未启用',503);
     if (pathname==='/' || pathname==='/setup' || pathname==='/auth/login') return setup();
