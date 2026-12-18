@@ -65,6 +65,27 @@ test("electric bicycle uses the dedicated service, follows no redirect and canno
   });
   const local=[points[0],[121.51,31.21]];
   assert.equal((await drivingRoute("fixture",local,"ride")).route.time,92);
-  assert.equal((await drivingRoute("fixture",local,"metro")).issue,"points");
+  assert.equal((await drivingRoute("fixture",local,"other")).issue,"points");
   assert.equal(calls,1);
+});
+
+test("Shanghai subway routes include the real walk to and from stations, no bus or missing geometry",async t=>{
+  const walk={walking:{steps:[{instruction:"步行",polyline:"121,31;121.01,31.02"}]}};
+  const ride={name:"地铁示例线",departure_stop:{name:"甲"},arrival_stop:{name:"乙"},polyline:"121.01,31.02;121.02,31.04;121.05,31.09"};
+  const plan=line=>({distance:"5000",duration:"600",segments:[walk,{bus:{buslines:[line]}},
+    {walking:{steps:[{polyline:"121.05,31.09;121.1,31.1"}]}}]});
+  const transits=[plan({...ride,name:"示例公交"}),plan({...ride,polyline:null}),plan(ride)];
+  t.mock.method(globalThis,"fetch",async url=>{
+    const u=new URL(url);
+    assert.equal(u.pathname,"/v3/direction/transit/integrated");
+    assert.equal(u.searchParams.get("city"),"310000");
+    return Response.json({status:"1",route:{transits}});
+  });
+  const run=()=>drivingRoute("fixture",[[121,31],[121.1,31.1]],"metro");
+  const {route}=await run();
+  assert.equal(route.steps.length,3);
+  assert.equal(route.steps[1].instruction,"地铁示例线 · 甲 · 乙");
+  assert.deepEqual(route.steps[1].path[1],[121.02,31.04]);
+  transits.pop();
+  assert.deepEqual(await run(),{issue:"route"});
 });

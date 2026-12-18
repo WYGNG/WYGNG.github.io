@@ -1,4 +1,5 @@
-import {routePreview,directLink} from "./family-directions.js?v=4";
+import {issues} from "./amap-status.js";
+import {routePreview,directLink} from "./family-directions.js?v=5";
 import {validPoint,isShare} from "./place-points.js";
 
 // Only map-safe names and validated pins may leave the private address book.
@@ -29,7 +30,7 @@ const vehicles={
   walk:'<circle cy="-34" r="5"/><path d="M0-26v13" stroke-width="7"/><g stroke-width="4"><path class="stride" d="M0-24l-10 9M0-13l9 12"/><path class="stride" d="m0-24 9 7M0-13l-8 12"/></g>'
 };
 
-export function mountCommute(root,places,savePoints,queryDrive,locate) {
+export function mountCommute(root,places,savePoints,queryDrive,locate,configure) {
   const find=s=>root.querySelector(s);
   // Every value in this template is a constant. Archive content goes into text nodes.
   root.className="commute-page";
@@ -72,11 +73,23 @@ export function mountCommute(root,places,savePoints,queryDrive,locate) {
       <div class="return-actions"><button class="return-driving" aria-expanded="false" aria-controls="returnMap">高德路线</button></div>
     </div>
     <p class="commute-info"></p><p class="return-saved" role="status"></p>
+    <details class="return-pins map-settings">
+      <summary>高德连接　<small class="service-state"></small></summary>
+      <div class="pin-controls"><button class="check-pins">核对两处位置</button><span>按已保存的高德位置核对，不发送门牌、邮编</span></div>
+      <p class="check-result" role="status"></p>
+      <div class="key-help">
+        <p>站内规划可使用独立的 Web 服务 Key。登录高德控制台，在「应用管理 → 我的应用」中添加 Key，服务平台选「Web 服务」。</p>
+        <p><a href="https://console.amap.com/dev/key/app" target="_blank" rel="noopener noreferrer">打开高德控制台 ↗</a>　仅在此处填写。验证通过后加密保存于家庭服务，适用于通勤和归途。</p>
+        <div class="pin-fields"><label>Web 服务 Key<input class="web-key" type="password" autocomplete="off" spellcheck="false" maxlength="32"></label></div>
+        <div class="pin-controls"><button class="save-key">验证并启用</button><button class="remove-key">移除配置</button></div>
+        <p class="key-result" role="status"></p>
+      </div>
+    </details>
     <section id="returnMap" class="return-map" aria-label="高德路线" hidden>
       <div><span role="status"></span><div class="return-map-actions"></div><button>收起地图</button></div>
       <div class="return-calibration"></div>
       <div class="return-map-box"></div>
-      <details class="drive-note" hidden><summary>为什么显示行程示意？</summary><p></p></details>
+      <details class="drive-note" hidden><summary>为什么没有路线？</summary><p></p></details>
     </section>
     <div class="return-detail">
       <div class="return-subhead"><h3>往来地址簿</h3><button class="reveal"></button></div>
@@ -183,6 +196,65 @@ export function mountCommute(root,places,savePoints,queryDrive,locate) {
     bar.querySelector("a")?.remove();
     directLink(bar,leg());
   }
+  const settings=find(".map-settings"),secret=find(".web-key"),check=find(".check-pins");
+  const keyStatus=find(".key-result"),pinStatus=find(".check-result");
+  const settingsSession=new AbortController();
+  find(".service-state").textContent=queryDrive?"站内路线已配置":"当前使用网页地图";
+  find(".save-key").hidden=!configure;
+  find(".remove-key").hidden=!configure || !queryDrive;
+  find(".key-help").hidden=!configure;
+  settings.ontoggle=()=>{if(!settings.open)secret.value=""};
+  async function settingsChange(button,action) {
+    if(action==="remove" && !confirm("移除已保存的高德 Web 服务 Key？仍可使用高德网页版。"))return;
+    const key=secret.value.trim();
+    secret.value="";
+    if(action==="save" && !/^[a-z0-9]{32}$/i.test(key)){
+      keyStatus.textContent="请在高德控制台复制 32 位 Web 服务 Key。";
+      return;
+    }
+    button.disabled=true;
+    keyStatus.textContent=action==="save"?"正在用公共地标验证路线权限…":"正在移除…";
+    try{
+      const result=await configure(action==="save"?{action,key}:{action},settingsSession.signal);
+      if(settingsSession.signal.aborted)return;
+      if(result.issue)keyStatus.textContent=(issues[result.issue]||issues.network)+" 本次未保存。";
+      else location.reload();
+    }catch{keyStatus.textContent="设置未完成，请刷新后重试。"}
+    finally{button.disabled=false}
+  }
+  find(".save-key").onclick=e=>settingsChange(e.currentTarget,"save");
+  find(".remove-key").onclick=e=>settingsChange(e.currentTarget,"remove");
+  check.onclick=async()=>{
+    check.disabled=true;
+    const {signal}=settingsSession;
+    pinStatus.textContent="正在核对两条路线的地点…";
+    try{
+      const ids=["mine","partner"];
+      const results=await Promise.all(ids.map(id=>locate(id,signal,true)));
+      if(signal.aborted)return;
+      const home=results.find(r=>validPoint(r.start))?.start;
+      const consistent=home && results.every(r=>validPoint(r.start) && r.start.join()===home.join());
+      const different=results[0].mine?.join()!==results[1].partner?.join();
+      if(consistent)places.start.sharePoint=home;
+      const lines=["家 · "+(consistent?"已定位":"待核对")];
+      const sources={matched:"地点名称匹配",saved:"采用已保存坐标",position:"坐标已解析，名称待核对"};
+      for(const [i,id] of ids.entries()){
+        const point=results[i][id],label=i?"爱人的公司":"我的公司";
+        let text="未取得位置";
+        if(validPoint(point)){
+          if(!different || point.join()===home?.join())text="位置重复，请核对";
+          else{
+            places[id].sharePoint=point;
+            text=sources[results[i].source]||sources.position;
+          }
+        }
+        lines.push(label+" · "+text);
+      }
+      links();
+      pinStatus.textContent=lines.join("\n");
+    }catch{pinStatus.textContent="暂时未能完成核对，请重试。"}
+    finally{check.disabled=false}
+  };
   function render(){
     request?.abort();mapButton.disabled=false;preview.close();
     stop();progress=0;paint();
@@ -228,11 +300,12 @@ export function mountCommute(root,places,savePoints,queryDrive,locate) {
       }
       mapButton.disabled=false;notice.textContent="";links();
     }
+    stop();
     preview.open(leg(),mapButton);
   };
   function hide(){
     if(!document.hidden)return;
-    stop();visible=false;addresses();
+    secret.value="";stop();visible=false;addresses();
   }
   document.addEventListener("visibilitychange",hide);
   motion.addEventListener("change",stop);
@@ -242,6 +315,6 @@ export function mountCommute(root,places,savePoints,queryDrive,locate) {
     document.removeEventListener("visibilitychange",hide);
     motion.removeEventListener("change",stop);
     narrow.removeEventListener("change",paint);
-    request?.abort();preview.close();stop();root.replaceChildren();
+    secret.value="";settingsSession.abort();request?.abort();preview.close();stop();root.replaceChildren();
   };
 }

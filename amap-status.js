@@ -21,9 +21,9 @@ export const issues={
   "auth-signature":"高德签名校验失败（INVALID_USER_SIGNATURE）。",
   "auth-platform":"高德 Key 与所调用的平台不匹配（USERKEY_PLAT_NOMATCH）。",
   "auth-key":"高德 Key 无效或已停用。",
-  "auth-permission":"此 Key 暂无高德驾车服务权限。",
-  auth:"高德未授权当前应用使用驾车服务。",
-  quota:"高德驾车服务已达调用限额。",
+  "auth-permission":"此 Key 暂无所选出行方式的路线权限。",
+  auth:"高德未授权当前应用使用路线服务。",
+  quota:"高德路线服务已达调用限额。",
   network:"高德服务暂时没有响应。",
-  route:"高德未返回可用的驾车路线。"
+  route:"高德未返回符合所选出行方式的路线。"
 };

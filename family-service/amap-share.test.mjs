@@ -58,3 +58,15 @@ test("分享链接在城市范围内才用于导航，两个方向都能核实�
   assert.deepEqual(places.jiuhua,{share:b.link});
   assert.deepEqual(places.wolong,{share:c.link,sharePoint:c.point});
 });
+
+test("定位区分办公楼名称匹配、仅有坐标、另一地点名称冲突",async t=>{
+  let target;
+  t.mock.method(globalThis,"fetch",async()=>Response.redirect(target,302));
+  for(const [name,ok] of [["示例大厦 Ｙ２ 栋",true],["附近道路",false],["另一幢楼",false]]){
+    target="https://wb.amap.com/?p="+encodeURIComponent("id,31.2,121.5,"+name);
+    let matched=false;
+    const point=await resolveShare(link,"另一幢楼",test=>{matched=test("示例大厦Y2")});
+    assert.equal(matched,ok);
+    assert.deepEqual(point,name==="另一幢楼"?null:[121.5,31.2]);
+  }
+});

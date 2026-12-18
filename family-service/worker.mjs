@@ -1,3 +1,4 @@
+import {routeKey,setRouteKey} from "./amap-settings.mjs";
 import {feishu} from "./feishu.mjs";
 import {beijing} from "../family-calendar.js";
 import {daysSince} from "../handscroll-data.js";
@@ -114,8 +115,8 @@ async function locateCommute(req,token,secret) {
   if(Number(req.headers.get("content-length"))>128)return reply({},413);
   const text=await req.text();
   if(text.length>128)return reply({},413);
-  let office;
-  try{office=JSON.parse(text).office}catch{return reply({},400)}
+  let office,inspect;
+  try{({office,inspect}=JSON.parse(text))}catch{return reply({},400)}
   if(!["mine","partner"].includes(office))return reply({},400);
   const book=await loadBook(token,secret,"commute");
   if(book instanceof Response)return book;
@@ -128,11 +129,14 @@ async function locateCommute(req,token,secret) {
     return items.start?.point || items.start?.sharePoint || null;
   }
   const other=book.items[office==="mine"?"partner":"mine"];
+  let matched=false;
   const [home,workPoint]=await Promise.all([homePin(), validPoint(work.point) ? work.point :
-    resolveShare(work.share,other.match)]);
+    resolveShare(work.share,other.match,test=>{matched=test(work.match)||test(work.name)})]);
   // Same-city sanity check only. Never supply a city centre as a fallback.
   const local=p=>validPoint(p) && p[0]>=120.8 && p[0]<=122.2 && p[1]>=30.6 && p[1]<=31.9 ? p : null;
-  return reply({start:local(home),[office]:local(workPoint)});
+  const result={start:local(home),[office]:local(workPoint)};
+  if(inspect===true)result.source=!result[office]?"missing":validPoint(work.point)?"saved":matched?"matched":"position";
+  return reply(result);
 }
 async function familyReminders(token,secret) {
   // Read-only view: include only named dates, never diary entries or portraits.
@@ -312,6 +316,7 @@ async function handle(req,env) {
   }
   const drive=pathname==="/api/homecoming/drive";
   if (drive && req.method!=="POST") return reply({},405);
+  const configure=pathname==="/api/commute/service";
   const locate=pathname==="/api/commute/locate";
   const commuteEdit=pathname==="/api/commute/points";
   const editPoints=commuteEdit || pathname==="/api/homecoming/points";
@@ -320,13 +325,14 @@ async function handle(req,env) {
   const microsoft=pathname==="/auth/onedrive/callback" || pathname==="/api/onedrive" || pathname.startsWith("/api/onedrive/");
   const wiki=pathname==="/api/feishu";
   const days=pathname==="/api/days";
-  const book=photos||microsoft?"albums":(locate || commuteEdit)?"commute":(editPoints || drive)?"homecoming":pathname.slice(5);
+  const book=photos||microsoft?"albums":(configure || locate || commuteEdit)?"commute":(editPoints || drive)?"homecoming":pathname.slice(5);
   if (!wiki && !days && !books.includes(book) && book!=="rooms") return reply({},404);
   const session=await readSession(req,env,"session");
   if(!session) return reply({},401);
   const token=session.token;
   const info=await github(token,repo);
   if(!info.ok || (await info.json()).private!==true) return reply({},403);
+  if (configure) return setRouteKey(req,env);
   if (locate) return locateCommute(req,token,env.DATA_KEY);
   if (wiki) return feishu(req,env,session);
   if (days) {
@@ -340,14 +346,15 @@ async function handle(req,env) {
   if (microsoft) return oneDrive(req,env,()=>driveApp(token,env));
   if (book==="albums") return albumsRequest(req,token,env.DATA_KEY,photos?.[1]);
   if (drive) {
-    if (!env.AMAP_WEB_SERVICE_KEY) return reply({},404);
+    const key=await routeKey(env);
+    if (!key) return reply({},404);
     if (req.headers.get("Content-Type")?.split(";")[0]!=="application/json") return reply({},415);
     if (Number(req.headers.get("Content-Length"))>512) return reply({},413);
     const bytes=await req.arrayBuffer();
     if (bytes.byteLength>512) return reply({},413);
     let input;
     try {input=JSON.parse(decoder.decode(bytes));} catch {return reply({},400);}
-    const result=await drivingRoute(env.AMAP_WEB_SERVICE_KEY,input?.points,input?.mode);
+    const result=await drivingRoute(key,input?.points,input?.mode);
     return result.issue==="points" ? reply({},400) : reply(result);
   }
   const path=archivePath(book);
@@ -356,7 +363,10 @@ async function handle(req,env) {
     if (book==="reminders") return familyReminders(token,env.DATA_KEY);
     const result=await loadBook(token,env.DATA_KEY,book);
     if (result instanceof Response) return result;
-    if (["commute","homecoming"].includes(book) && env.AMAP_WEB_SERVICE_KEY) result.serverDriving=true;
+    if (["commute","homecoming"].includes(book) && await routeKey(env)) {
+      result.serverDriving=true;
+      if(book==="commute" && env.AMAP_WEB_SERVICE_KEY)result.managedKey=true;
+    }
     return reply(book==="homecoming" ? await journeyWithShares(token,env.DATA_KEY,result) : result);
   }
   if(book==="reminders" || (["commute","homecoming"].includes(book) && !editPoints) || req.method!=="PUT") return reply({},405);

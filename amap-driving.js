@@ -146,10 +146,12 @@ export function subwayPlan(plans) {
     const steps=[];
     for(const part of segments) {
       const line=part.transit?.lines?.[0];
-      const rail=part.transit_mode==="SUBWAY" || /地铁|轨道交通/.test(line?.name);
+      const rail=part.transit_mode==="SUBWAY" || /地铁|轨道交通|SUBWAY/i.test(line?.type+" "+line?.name);
       if(!rail && part.transit_mode!=="WALK")break;
       subway ||= rail;
-      const path=(part.path||line?.path||part.transit?.path||[]).map(coordinates);
+      const raw=[part.path,line?.path,part.transit?.path].find(p=>Array.isArray(p) && p.length)
+        || (part.transit?.steps||[]).flatMap(step=>step.path||[]);
+      const path=raw.map(coordinates);
       if(!path.length || !path.every(validPoint))break;
       const instruction=rail ? [line?.name || "地铁",line?.on_station?.name,line?.off_station?.name].filter(Boolean).join(" · ")
         : "步行"+(Number(part.distance)>0?" "+Math.round(part.distance)+" 米":"");

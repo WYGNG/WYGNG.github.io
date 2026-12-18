@@ -1,5 +1,5 @@
 import {coordinates,services,mapPlayer} from "./route-map.js?v=4";
-import {planDrive,routeCaption,planLocal} from "./amap-driving.js?v=4";
+import {planDrive,routeCaption,planLocal} from "./amap-driving.js?v=5";
 import {issues} from "./amap-status.js";
 import {validPoint} from "./place-points.js";
 
@@ -91,6 +91,15 @@ function overview(A,map,points,via,code) {
     caption:"行程示意 · 虚线仅表示地点顺序，实际道路请查看高德导航。"});
 }
 
+function markEnds(A,map,points,code) {
+  map.clearMap?.();
+  const pins=points.map((position,i)=>new A.Marker({position,anchor:"center",
+    content:i?'<span class="road-end destination">终</span>':'<span class="road-end origin">起</span>'}));
+  map.add(pins);
+  map.setFitView?.(pins,true,[50,40,50,40]);
+  send({type:"result",points,pinsOnly:true,code,caption:"仅显示起终点"});
+}
+
 function drawRoad(A,map,points,route) {
   const path=route.steps.flatMap(step=>step.path);
   const line=new A.Polyline({path,strokeColor:"#137566",strokeWeight:6,isOutline:true,outlineColor:"#fff3d6"});
@@ -100,7 +109,7 @@ function drawRoad(A,map,points,route) {
   return {map,route,points,caption:routeCaption(route)};
 }
 
-async function preview({rail,road,pins,fixed,via=[],serverRoute,serverIssue,mode="car"}) {
+async function preview({rail,road,pins,fixed,via=[],serverRoute,serverIssue,commute=false,mode="car"}) {
   const holder = document.getElementById("map");
   holder.textContent = "";
   const A = await loadAMap().catch(()=>{throw Error("sdk");});
@@ -120,7 +129,7 @@ async function preview({rail,road,pins,fixed,via=[],serverRoute,serverIssue,mode
   try {
     if (serverRoute && known.every(validPoint)) {
       result=drawRoad(A,createMap(),known,serverRoute);
-      if(mode==="ride")result.caption=routeCaption(serverRoute,"高德电动车");
+      if(mode!=="car")result.caption=routeCaption(serverRoute,mode==="ride"?"高德电动车":"地铁与步行");
     } else if(mode==="metro" || mode==="ride") {
       const local=await planLocal(A,mode,road,known,coords=>{
         known=coords;
@@ -133,7 +142,9 @@ async function preview({rail,road,pins,fixed,via=[],serverRoute,serverIssue,mode
       send({type:"points",points:coords});
     },createMap);
   } catch (error) {
-    if (known.every(validPoint) && A.Marker && A.Polyline) {
+    if (commute && known.every(validPoint) && A.Marker) {
+      markEnds(A,createMap(),known,serverIssue || error.message);
+    } else if (!commute && known.every(validPoint) && A.Marker && A.Polyline) {
       overview(A,createMap(),known,via,serverIssue || error.message);
     } else if (!known.every(Boolean) && createMap().on) {
       pickOnMap(A,canvas,road,known,fixed);

@@ -362,7 +362,7 @@ async function route() {
     const status = element("p",commute ? "正在展开通勤画卷…" : journey ? "正在展开归途画卷…" : "正在整理家人的日子…",host);
     status.setAttribute("role","status");
     try {
-      const [view,book] = await Promise.all([commute ? import("./commute.js") : journey ? import("./homecoming.js?v=8") : import("./family-reminders.js?v=2"),api(volume)]);
+      const [view,book] = await Promise.all([commute ? import("./commute.js?v=2") : journey ? import("./homecoming.js?v=9") : import("./family-reminders.js?v=2"),api(volume)]);
       if (token!==request) return;
       if (journey) {
         const root = document.createElement("div");
@@ -382,8 +382,10 @@ async function route() {
           } finally { saving=false; }
         },book.serverDriving ? (points,signal,mode)=>api("homecoming/drive",{
           method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({points,mode}),signal
-        }) : null,commute ? (office,signal)=>api("commute/locate",{
-          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({office}),signal
+        }) : null,commute ? (office,signal,inspect=false)=>api("commute/locate",{
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(inspect?{office,inspect}:{office}),signal
+        }) : null,commute && !book.managedKey ? (body,signal)=>api("commute/service",{
+          method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal
         }) : null);
         status.remove();
       } else disposeReminders = view.mountReminders(host,book.items);

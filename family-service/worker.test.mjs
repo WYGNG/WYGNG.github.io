@@ -320,6 +320,8 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
     shares=pack("route-shares",{start:ref,jiuhua:ref,wolong:ref});
     assert.deepEqual(await (await call(lookup,cookie,"POST",post)).json(),{start:[121.4,31.1],mine:[121.5,31.25]});
     assert.equal(shareCalls,visits+2);
+    const check=await call(lookup,cookie,"POST",JSON.stringify({office:"mine",inspect:true}));
+    assert.deepEqual(await check.json(),{start:[121.4,31.1],mine:[121.5,31.25],source:"matched"});
     const patch=(points,rev=sha)=>call(edit,cookie,"PUT",JSON.stringify({points,sha:rev}));
     assert.equal((await patch({address:[121,31]})).status,400);
     assert.equal((await patch({mine:[121,31]},"c".repeat(40))).status,409);

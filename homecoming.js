@@ -1,5 +1,5 @@
 import {destinations,routeFor,journeyAt,chinaToday,trainLink} from "./home-routes.js?v=7";
-import {routePreview,directLink} from "./family-directions.js?v=4";
+import {routePreview,directLink} from "./family-directions.js?v=5";
 import {isShare} from "./place-points.js?v=2";
 import {carriage} from "./carriage.js";
 import {drawScroll} from "./home-scroll.js";

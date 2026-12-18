@@ -256,3 +256,16 @@
  .commute-addresses strong{font-size:15px;flex-basis:100%}
  #returnTrip .commute-addresses :is(button,a){font-size:13px;padding:7px 5px}
 }
+.commute-page:has(.return-map:not([hidden])) .return-scroll {display:none}
+#returnTrip .map-settings small {display:inline;color:var(--muted)}
+#returnTrip .map-settings a {color:var(--teal);text-decoration:underline}
+.map-settings .pin-controls {justify-content:flex-start;flex-wrap:wrap}
+.map-settings .pin-controls span {color:var(--muted);font-size:13px}
+#returnTrip .map-settings .check-result {white-space:pre-line;color:var(--teal);font-size:15px;line-height:1.8}
+#returnTrip .map-settings .key-help {border-top:1px solid var(--faint);padding-top:12px}
+#returnTrip .map-settings .web-key {display:block;width:min(100%,370px);padding:8px}
+.route-trace {display:grid;grid-template-columns:2fr 1fr;align-items:center;border:1px solid var(--rail);background:var(--wash)}
+.route-trace svg {width:100%;background:#eee6d1}
+.route-trace ol {padding:0 14px 0 38px;overflow:auto;max-height:340px;font-size:14px;line-height:1.6}
+.route-trace li {margin:7px 0}
+@media(max-width:580px){.route-trace{grid-template-columns:1fr}.route-trace ol{max-height:160px}}

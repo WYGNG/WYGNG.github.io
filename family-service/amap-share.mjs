@@ -25,7 +25,7 @@ const hosts=new Set(["surl.amap.com","wb.amap.com","uri.amap.com","m.amap.com","
 
 // Only resolve links from the authenticated, encrypted supplement. No client
 // URL, cookies, GitHub credentials, building numbers or referrers go to AMap.
-export async function resolveShare(link,conflictingName) {
+export async function resolveShare(link,conflictingName,inspect) {
   if (!isShare(link)) return null;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3200);
@@ -44,12 +44,16 @@ export async function resolveShare(link,conflictingName) {
       if (point) {
         // A labelled redirect for the other workplace must not silently
         // become the selected destination, even within the same city.
-        if (conflictingName) {
+        if (conflictingName || inspect) {
           let query=url.search;
           for(let i=0;i<3 && query.includes("%");i++){
             try {query=decodeURIComponent(query)} catch {break}
           }
-          if(query.includes(conflictingName))return null;
+          const normalized=text=>text.normalize("NFKC").toLowerCase().replace(/[\s+·._()\-]/g,"");
+          const label=normalized(query.match(/[?&]p=[^,&]*,[\d.]+,[\d.]+,([^&,]*)/i)?.[1] ||
+            query.match(/[?&](?:name|poiname|title)=([^&]+)/i)?.[1] || "");
+          if(conflictingName && normalized(query).includes(normalized(conflictingName)))return null;
+          if(inspect)inspect(expected=>!!expected && label.includes(normalized(expected)));
         }
         return point;
       }

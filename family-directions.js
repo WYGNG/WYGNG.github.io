@@ -122,6 +122,53 @@ function calibrate(box,leg,save) {
   };
 }
 
+// Keep the actual turn-by-turn directions usable if the external base map
+// fails. Project the service geometry locally, one line per step so a gap in
+// the source can never turn into an invented road.
+function showTrace(holder,route) {
+  const points=route.steps.flatMap(step=>step.path);
+  if(!points.length || !points.every(validPoint))return;
+  const scaleX=Math.cos(points[0][1]*Math.PI/180);
+  let west=Infinity,north=-Infinity,east=-Infinity,south=Infinity;
+  for(const [x,y] of points){
+    west=Math.min(west,x);east=Math.max(east,x);
+    north=Math.max(north,y);south=Math.min(south,y);
+  }
+  const width=(east-west)*scaleX,height=north-south;
+  const scale=Math.min(490/width,310/height);
+  if(!Number.isFinite(scale))return;
+  const project=([x,y])=>[280+((x-west)*scaleX-width/2)*scale,190+((north-y)-height/2)*scale];
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 560 380");
+  svg.setAttribute("role","img");
+  svg.setAttribute("aria-label","高德返回的路线轨迹，未加载地图底图");
+  const list=document.createElement("ol");
+  list.tabIndex=0;
+  function draw(tag,attrs){
+    const el=document.createElementNS(svg.namespaceURI,tag);
+    for(const [key,value] of Object.entries(attrs))el.setAttribute(key,value);
+    svg.append(el);
+    return el;
+  }
+  for(const {path,instruction} of route.steps){
+    draw("polyline",{points:path.map(project).join(" "),fill:"none",stroke:"#157265","stroke-linecap":"round","stroke-width":5});
+    if(instruction){
+      const row=document.createElement("li");
+      row.textContent=instruction;
+      list.append(row);
+    }
+  }
+  for(const [i,point] of [points[0],points.at(-1)].entries()){
+    const [x,y]=project(point);
+    draw("circle",{cx:x,cy:y,r:19,fill:i?"#a13d29":"#14544b"});
+    draw("text",{x,y:y+7,"text-anchor":"middle","font-size":21,fill:"white"}).textContent=i?"终":"起";
+  }
+  const sheet=document.createElement("div");
+  sheet.className="route-trace";
+  sheet.append(svg,list);
+  holder.append(sheet);
+}
+
 // Only the selected leg enters the isolated map frame. Clear it on navigation
 // or session expiry, including any unsaved coordinates.
 export function routePreview(root,save,queryDrive) {
@@ -170,18 +217,37 @@ export function routePreview(root,save,queryDrive) {
     frame.sandbox="allow-scripts allow-same-origin";
     frame.src=mapSite+"/route-preview.html";
     events=new AbortController();
+    const {signal}=events;
+    const ends=[leg.from,leg.to];
+    const plan=leg.train ? {rail:ends.map(p=>p.code)} : {
+      road:ends.map(({name,city})=>({keyword:name,city})),
+      mode,commute:Boolean(leg.mode),pins:ends.map(p=>p.point ?? null),fixed:ends.map(p=>!!p.code),via:leg.via ?? []
+    };
+    const planning=(async()=>{
+      if(leg.train || !queryDrive || !plan.pins.every(validPoint))return;
+      try{
+        const answer=await queryDrive(plan.pins,signal,mode);
+        if(answer?.route)plan.serverRoute=answer.route;
+        else if(Object.hasOwn(issues,answer?.issue))plan.serverIssue=answer.issue;
+      }catch{plan.serverIssue="network"}
+    })();
     const fail=code=>{
       stop();
       holder.replaceChildren();
       const message=Object.hasOwn(errors,code)?errors[code]:errors.map;
-      if (leg.train) status.textContent=message+" 请在 12306 查看车次与经停站。";
+      if(plan.serverRoute){
+        const route=plan.serverRoute;
+        update(plan.pins,null,true);
+        const minutes=route.time?" · 约 "+Math.ceil(route.time/60)+" 分钟":"";
+        status.textContent="高德"+title+" · "+(route.distance/1000).toFixed(1)+" 公里"+minutes+" · 底图未加载，显示路线轨迹";
+        showTrace(holder,route);
+      } else if (leg.train) status.textContent=message+" 请在 12306 查看车次与经停站。";
       else {
         const ready=update(null,null,true);
         status.textContent=message+(ready?" 可直接打开高德规划路线。":" 已保留家庭地址。");
       }
     };
     timeout=setTimeout(()=>fail("frame"),12000);
-    const {signal}=events;
     let sent=false;
     window.addEventListener("message",async e=>{
       if (e.origin!==mapSite || e.source!==frame.contentWindow || !e.data) return;
@@ -190,19 +256,8 @@ export function routePreview(root,save,queryDrive) {
         clearTimeout(timeout);
         // Allow the frame's own SDK, lookup and route timers to offer the map picker first.
         timeout=setTimeout(()=>fail("network"),queryDrive?74000:62000);
-        const ends=[leg.from,leg.to];
-        const plan=leg.train ? {rail:ends.map(p=>p.code)} : {
-          road:ends.map(({name,city})=>({keyword:name,city})),
-          mode,pins:ends.map(p=>p.point ?? null),fixed:ends.map(p=>!!p.code),via:leg.via ?? []
-        };
-        if (!leg.train && mode!=="metro" && queryDrive && plan.pins.every(validPoint)) {
-          try {
-            const answer=await queryDrive(plan.pins,signal,mode);
-            if (answer?.route) plan.serverRoute=answer.route;
-            else if (Object.hasOwn(issues,answer?.issue)) plan.serverIssue=answer.issue;
-          } catch {plan.serverIssue="network";}
-          if (signal.aborted) return;
-        }
+        await planning;
+        if(signal.aborted)return;
         frame.contentWindow.postMessage(plan,mapSite);
       }
       if (e.data.type==="points") update?.(e.data.points);
@@ -228,7 +283,13 @@ export function routePreview(root,save,queryDrive) {
       if (e.data.type!=="result" || typeof e.data.caption!=="string") return;
       stop();
       status.textContent=e.data.caption;
-      if (e.data.overview && update) {
+      if (leg.mode && (e.data.pinsOnly || e.data.overview)) {
+        if(e.data.overview)holder.replaceChildren();
+        const reason=Object.hasOwn(errors,e.data.code)?errors[e.data.code]:errors.route;
+        status.textContent=reason+(e.data.pinsOnly?" 当前仅显示起终点。":"")+" 可在高德查看实际路线。";
+        detail.hidden=false;
+        detail.querySelector("p").textContent=queryDrive?"请检查高德服务权限或稍后重试。":"请展开上方「高德连接」，启用站内路线规划。";
+      } else if (e.data.overview && update) {
         detail.hidden=false;
         const reason=Object.hasOwn(errors,e.data.code)?errors[e.data.code]:errors.route;
         detail.querySelector("p").textContent=reason+" 地图仍可缩放、查看地点和播放行程，高德网页版可查看实际道路和路况。";
