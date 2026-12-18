@@ -8,7 +8,7 @@ const headers = {
   'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff'
 };
 function page(body,status=200,cookie) {
-  const response = new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>家庭小筑</title><h1>家庭小筑</h1>'+body,{status,headers});
+  const response = new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>家庭空间</title><h1>家庭空间</h1>'+body,{status,headers});
   if (cookie) response.headers.set('Set-Cookie',cookie);
   return response;
 }

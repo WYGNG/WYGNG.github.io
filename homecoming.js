@@ -66,7 +66,7 @@ export function mountHomecoming(root,places,savePoints,queryDrive) {
           <p></p>
         </details>
       </section>
-      <div class="return-note"><span></span><a href="#shelf">返回书架 →</a></div>
+      <div class="return-note"><span></span><a href="#shelf">家庭空间 →</a></div>
     </div>`;
   const notice=find(".return-saved");
   const preview=routePreview(root,async patch=>{

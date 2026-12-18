@@ -205,7 +205,7 @@ el("save").onclick = () => run(async current => {
 el("export").onclick = () => {
   if (dirty) return tell("请先保存修改，再导出备份。");
   const link = document.createElement("a");
-  link.download = "家庭小筑.shj";
+  link.download = "家庭空间.shj";
   link.href = URL.createObjectURL(new Blob([record.bytes]));
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);

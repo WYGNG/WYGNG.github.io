@@ -1,3 +1,6 @@
+import {feishu} from "./feishu.mjs";
+import {beijing} from "../family-calendar.js";
+import {daysSince} from "../handscroll-data.js";
 import {encoder,decoder,random,base64,unbase,url64,crypt,cookie,getCookie,reply,redirect} from "./vault-tools.mjs";
 import {oneDrive} from "./onedrive.mjs";
 import {albumId,editAlbum,photoBytes,photoLimit,validAlbumIndex} from "../album-data.js";
@@ -246,7 +249,7 @@ async function handle(req,env) {
   }
   const callback = origin+"/auth/callback";
   if(pathname==="/auth/login" && req.method==="GET") {
-    const book=books.includes(searchParams.get("book"))?searchParams.get("book"):"shelf";
+    const book=[...books,"feishu","days"].includes(searchParams.get("book"))?searchParams.get("book"):"shelf";
     if (await readSession(req,env,"session")) return redirect("/family.html#"+book);
     const state=url64(random(32)),verifier=url64(random(32));
     const value=await crypt(env.SESSION_KEY,"flow",{state,verifier,book,expires:Date.now()+600000});
@@ -283,13 +286,24 @@ async function handle(req,env) {
   if (editPoints && req.method!=="PUT") return reply({},405);
   const photos=pathname.match(/^\/api\/albums\/(L[0-9]{4})\/photos$/);
   const microsoft=pathname==="/auth/onedrive/callback" || pathname==="/api/onedrive" || pathname.startsWith("/api/onedrive/");
+  const wiki=pathname==="/api/feishu";
+  const days=pathname==="/api/days";
   const book=photos||microsoft?"albums":(editPoints || drive)?"homecoming":pathname.slice(5);
-  if (!books.includes(book) && book!=="rooms") return reply({},404);
+  if (!wiki && !days && !books.includes(book) && book!=="rooms") return reply({},404);
   const session=await readSession(req,env,"session");
   if(!session) return reply({},401);
   const token=session.token;
   const info=await github(token,repo);
   if(!info.ok || (await info.json()).private!==true) return reply({},403);
+  if (wiki) return feishu(req,env,session);
+  if (days) {
+    if (req.method!=="GET") return reply({},405);
+    const couple=await loadBook(token,env.DATA_KEY,"couple");
+    if (couple instanceof Response) return couple;
+    const {today,untilMidnight}=beijing();
+    const count=daysSince(couple.items.find(row=>row.kind==="birthdayLeft").day,today);
+    return count===null ? reply({},422) : reply({days:count,untilMidnight});
+  }
   if (microsoft) return oneDrive(req,env,()=>driveApp(token,env));
   if (book==="albums") return albumsRequest(req,token,env.DATA_KEY,photos?.[1]);
   if (drive) {

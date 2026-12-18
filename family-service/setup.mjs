@@ -28,7 +28,7 @@ export async function register(origin, destination, exchange = fetch) {
         'Referrer-Policy':'no-referrer',
         'Content-Security-Policy':"default-src 'none'; form-action https://github.com; frame-ancestors 'none'"
       });
-      res.end('<!doctype html><meta charset="utf-8"><title>家庭小筑</title><h1>家庭小筑</h1>' + body);
+      res.end('<!doctype html><meta charset="utf-8"><title>家庭空间</title><h1>家庭空间</h1>' + body);
     };
     if (used || req.method !== 'GET' || req.headers.host !== host || !req.url.startsWith('/'))
       return send(403,'请求已失效。');

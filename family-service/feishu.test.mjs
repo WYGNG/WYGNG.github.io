@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "./worker.mjs";
+import {base64,cookie,crypt,random} from "./vault-tools.mjs";
+
+const origin="https://example.test";
+const accounts="https://accounts.feishu.cn/oauth/";
+const wiki="https://open.feishu.cn/open-apis/wiki/v2/spaces";
+
+test("Feishu Wiki requires owner and private repo, binds only Life, returns live metadata and clears tokens",async t=>{
+  const state=new Map();
+  const store={get:async k=>state.get(k),put:async(k,v)=>state.set(k,v),
+    delete:async k=>state.delete(k),transaction:fn=>fn(store)};
+  const env={CLIENT_ID:"github",CLIENT_SECRET:"fixture",ORIGIN:origin,DRIVE_STORE:store,
+    SESSION_KEY:base64(random(32)),DATA_KEY:base64(random(32))};
+  let now=Date.now();
+  t.mock.method(Date,"now",()=>now);
+  const session=async token=>cookie("session",await crypt(env.SESSION_KEY,"session",{token,expires:now+1800000}),1800).split(";")[0];
+  const auth=await session("gh");
+  const call=(body,token=auth,from=origin)=>worker.fetch(new Request(origin+"/api/feishu",{
+    method:"POST",headers:{Cookie:token,Origin:from,"Content-Type":"application/json"},body:JSON.stringify(body)
+  }),env);
+  const action=async (action,other={})=>{
+    const res=await call({action,...other});
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get("Cache-Control"),"no-store");
+    const value=await res.json();
+    assert.doesNotMatch(JSON.stringify(value),/fixture-secret|fixture-access|fixture-device|fixture-refresh|work-secret|never-return/);
+    return value;
+  };
+  let isPrivate=true,poll=0,refresh=0,rev=0,nodes=0;
+  const device={device_code:"fixture-device",user_code:"test-code",interval:5,expires_in:600};
+  const page=(items,more=false)=>Response.json({code:0,data:{items,has_more:more,page_token:more?"page2":undefined}});
+  t.mock.method(globalThis,"fetch",async(url,opt)=>{
+    if (url.endsWith("/WYGNG-private")) return Response.json({private:isPrivate});
+    if (url===accounts+"v1/app/registration") {
+      if (opt.body.get("action")==="begin") return Response.json(device);
+      return Response.json({client_id:"app",client_secret:"fixture-secret"});
+    }
+    if (url===accounts+"v1/device_authorization") {
+      assert.equal(opt.body.get("scope"),"wiki:space:retrieve wiki:node:retrieve offline_access");
+      return Response.json({...device,verification_uri_complete:"https://accounts.feishu.cn/oauth/v1/device/verify?user_code=test-code"});
+    }
+    if (url===accounts+"v3/token") {
+      if (opt.body.get("grant_type")==="refresh_token") refresh++;
+      else if (!poll++) return Response.json({error:"authorization_pending"},{status:400});
+      return Response.json({access_token:"fixture-access",refresh_token:"fixture-refresh",expires_in:200});
+    }
+    assert.equal(opt.headers.Authorization,"Bearer fixture-access");
+    const {searchParams,pathname}=new URL(url);
+    if (pathname.endsWith("/spaces")) {
+      assert.ok(url.startsWith(wiki));
+      return page([{space_id:"1",name:"Work"},{space_id:"2",name:"HI LIFE"}]);
+    }
+    assert.ok(url.startsWith(wiki+"/2/nodes?"));
+    nodes++;
+    const row={node_token:"publicTest",obj_type:"docx",space_id:"2",obj_token:"never-return"};
+    if (searchParams.has("parent_node_token")) {
+      assert.equal(searchParams.get("parent_node_token"),"publicTest");
+      return page([{...row,node_token:"child",parent_node_token:"publicTest",title:"child"}]);
+    }
+    if (searchParams.has("page_token")) return page([{...row,node_token:"second",title:"Page 2"}]);
+    return page([{...row,title:"Live "+(++rev),has_child:true},{...row,space_id:"1",title:"work-secret"},
+      {...row,origin_space_id:"1",title:"work-secret"},{...row,node_type:"shortcut",title:"work-secret"}],true);
+  });
+  assert.equal((await call({action:"open"},"")).status,401);
+  assert.equal((await call({action:"open"},auth,"https://elsewhere.test")).status,403);
+  isPrivate=false;
+  assert.equal((await call({action:"connect"})).status,403);
+  isPrivate=true;
+  assert.equal((await action("open")).connected,false);
+  assert.equal((await action("connect")).step,"register");
+  assert.equal((await (await call({action:"check"},await session("other"))).json()).issue,"expired");
+  now+=6000;
+  assert.equal((await action("check")).step,"access");
+  now+=6000;
+  assert.equal((await action("check")).step,"access");
+  now+=6000;
+  const root=await action("check");
+  assert.deepEqual(root.items.map(n=>n.title),["Live 1","Page 2"]);
+  assert.equal(root.items[0].url,"https://my.feishu.cn/wiki/publicTest");
+  const branch=root.items[0].branch;
+  assert.equal((await action("open",{branch:"arbitrary"})).issue,"branch");
+  assert.equal(nodes,2);
+  assert.equal((await action("open",{branch})).items[0].title,"child");
+  now+=130000;
+  assert.equal((await action("open",{space_id:"1"})).items[0].title,"Live 2");
+  assert.equal(refresh,1);
+  assert.doesNotMatch([...state.values()].join(""),/Live|fixture-|publicTest|work-secret/);
+  assert.equal((await action("disconnect")).connected,false);
+  assert.equal(state.size,0);
+  assert.equal((await action("open",{branch})).connected,false);
+});

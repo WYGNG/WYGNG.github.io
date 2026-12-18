@@ -5,7 +5,7 @@
 #lifeInk::-webkit-scrollbar{display:none}
 #lifeInk:focus-visible{outline:2px solid #d4b271}
 .ink-page{position:sticky;top:0;background:radial-gradient(ellipse at top,#fff9e9,transparent),#f6ecd4;container-type:inline-size}
-.ink-top,.ink-copy,.ink-controls,.ink-years,.ink-top h2,.ink-links,.ink-family{display:flex;align-items:center}
+.ink-top,.ink-copy,.ink-controls,.ink-years,.ink-top h2,.ink-links{display:flex;align-items:center}
 .ink-top{justify-content:space-between;padding:13px 3%}
 .ink-top h2{letter-spacing:.16em;margin:0;font:normal clamp(23px,4vw,32px) KaiTi,serif;gap:10px}
 .ink-top small{background:#9c3024;color:#ffedca;font-size:12px;line-height:1;writing-mode:vertical-rl;letter-spacing:3px;padding:5px 3px 2px;border-radius:3px;transform:rotate(-4deg)}
@@ -33,13 +33,11 @@
 .ink-copy small{color:#943921;letter-spacing:.16em}
 .ink-copy h3{font:normal clamp(21px,3vw,27px) KaiTi,serif;letter-spacing:.1em;margin:4px 0}
 .ink-copy p{font-size:15px;line-height:1.7;margin:3px 0;color:#54462e}
-.ink-links,.ink-family{gap:15px;flex-wrap:wrap;margin-top:6px;font-size:14px}
-#lifeInk .ink-links button,.ink-links a,.ink-family a{color:#216156;padding:2px 0;text-decoration:underline;text-underline-offset:4px;border:0}
-.ink-controls,.ink-family{justify-content:center;gap:18px;padding-top:14px}
+.ink-links{gap:15px;flex-wrap:wrap;margin-top:6px;font-size:14px}
+#lifeInk .ink-links button,.ink-links a{color:#216156;padding:2px 0;text-decoration:underline;text-underline-offset:4px;border:0}
+.ink-controls{justify-content:center;gap:18px;padding-top:14px}
 #lifeInk .ink-auto{background:#1f554e;color:#fff0d0;min-width:120px}
 .ink-meta{text-align:center;font-size:12px;padding:9px 0 13px;color:#715e40}
-.ink-family[hidden]{display:none}
-.ink-family{margin:0;padding:0 0 12px}
 #lifeInk dialog{background:#fbf3db;padding:10px;border:2px solid #ba9348;border-radius:5px;text-align:center;color:#21483f;max-width:92vw}
 #lifeInk dialog::backdrop{background:#03190fd9}
 #lifeInk dialog img{display:block;margin:0 auto 9px;max-width:100%;max-height:71vh}

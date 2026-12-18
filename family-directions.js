@@ -41,7 +41,7 @@ function calibrate(box,leg,save) {
       <a href="https://lbs.amap.com/tools/picker" target="_blank" rel="noopener noreferrer">高德坐标拾取器 ↗</a>
       <button type="button" disabled>加密保存</button>
     </div>
-    <small role="status">确认地点后可保存到家庭小筑，往返路线共用。清空已存坐标并保存可取消定位。</small>
+    <small role="status">确认地点后可保存到家庭空间，往返路线共用。清空已存坐标并保存可取消定位。</small>
   </details>`;
   const fields=box.querySelector(".pin-fields");
   const button=box.querySelector("button"),note=box.querySelector("small");

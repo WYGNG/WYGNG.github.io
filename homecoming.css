@@ -164,9 +164,6 @@
 .through-window.on-train .return-window{border-radius:6% / 16%;box-shadow:0 0 0 9px #bfb496,0 0 0 13px #ecdfc6}
 .through-window::after{outline:none;border:0}
 
-#homecomingLink:not([hidden]){
-  background:linear-gradient(90deg,#103934 8%,#123d37e0 46%,#13393422),url(assets/home-jiuhua.webp) center 54%/cover
-}
 #homecoming {margin-top:20px}
 #returnTrip label,#returnTrip input{margin:0}
 #returnTrip input[type="date"]{width:auto}

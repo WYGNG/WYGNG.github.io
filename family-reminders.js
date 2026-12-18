@@ -44,7 +44,7 @@ export function mountReminders(host,items) {
   root.innerHTML=`
     <div class="reminder-cover">
       <div class="reminder-nav">
-        <a href="#shelf">‹　返回书架</a>
+        <a href="#shelf">‹　家庭空间</a>
         <div><time></time> <span></span></div>
       </div>
       <h2>家庭提醒<small class="date-seal">岁时</small></h2>

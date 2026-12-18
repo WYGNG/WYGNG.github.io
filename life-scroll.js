@@ -82,14 +82,13 @@ export function mountLife(root,stages,initial,open) {
         <button class="ink-picture" aria-label="放大本卷封面"><img alt=""><span>赏图 ⤢</span></button>
         <div><small></small><h3 aria-live="polite"></h3><p></p>
           <div class="ink-links"><button class="ink-diary">编年史</button><button class="ink-map"></button>
-            <a href="https://yugang-family.yugang.workers.dev/auth/login?book=records">私人档案 ↗</a></div>
+            <a href="https://yugang-family.yugang.workers.dev/auth/login?book=shelf">家庭空间 ↗</a></div>
         </div>
       </div>
       <div class="ink-controls">
         <button class="ink-prev">‹ 上卷</button><button class="ink-auto">自动行走</button><button class="ink-next">下卷 ›</button>
       </div>
       <div class="ink-meta">上下滚动，沿途翻卷 · 画面与封面均为 AI 创作</div>
-      <div class="ink-family" hidden><a href="https://yugang-family.yugang.workers.dev/auth/login?book=couple">两心记</a><a href="https://yugang-family.yugang.workers.dev/auth/login?book=home">家庭住宅</a></div>
     </article><div class="ink-space" aria-hidden="true"></div>
     <dialog aria-label="本卷封面"><img alt=""><button>收起封面</button></dialog>`;
   const get=s=>root.querySelector(s);
@@ -108,7 +107,6 @@ export function mountLife(root,stages,initial,open) {
     get(".ink-copy p").textContent=chapters[i][1];
     get(".ink-picture img").src=cover(i);
     get(".ink-map").textContent=city(i)+"足迹";
-    get(".ink-family").hidden=i!==end;
     [...pages].forEach((b,n)=>n===i?b.setAttribute("aria-current","step"):b.removeAttribute("aria-current"));
     prev.disabled=i===0;next.disabled=i===end;
   }

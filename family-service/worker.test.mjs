@@ -315,7 +315,15 @@ test("GitHub App login, private volume, conflict and logout", async t=>{
   const moments=["love","wedding","birthdayLeft","birthdayRight"].map(kind=>({
     ...items[0],kind,image:"data:image/webp;base64,YQ=="
   }));
+  assert.equal((await call("/api/days")).status,401);
+  assert.equal((await call("/auth/login?book=days",cookie)).headers.get("location"),"/family.html#days");
+  assert.equal((await call("/auth/login?book=feishu",cookie)).headers.get("location"),"/family.html#feishu");
   file=pack("couple",moments);
+  const count=await (await call("/api/days",cookie)).json();
+  assert.deepEqual(Object.keys(count).sort(),["days","untilMidnight"]);
+  assert.equal(count.days,Math.floor((Date.now()+8*3600000-Date.parse(moments[2].day))/86400000));
+  assert.ok(count.untilMidnight>0 && count.untilMidnight<=86400000);
+  assert.equal((await call("/api/days",cookie,"PUT","{}")).status,405);
   const response=await call("/api/couple",cookie);
   assert.equal(response.headers.get("cache-control"),"no-store");
   assert.deepEqual(await response.json(),{items:moments,sha});

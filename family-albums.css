@@ -2,7 +2,6 @@
 #albums [hidden] { display:none }
 #albums :is(button,input,select,textarea):focus-visible { outline:3px solid #c5823a; outline-offset:2px }
 #albums button:disabled { cursor:default }
-#albumsLink { background-image:linear-gradient(90deg,#0d3735 10%,#123d37dc 40%,#13393460),url(assets/scroll-away.webp) }
 .album-line { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px }
 .album-hero,.album-paper,.album-detail {
   border:1px solid var(--edge); box-shadow:0 12px 36px #09252360;
@@ -144,3 +143,7 @@ body:has(.drive-viewer[open]) {overflow:hidden}
   .drive-viewer {padding:10px}
   .drive-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+#albums .chapter-picker{margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid #c1a57385}
+.chapter-picker label{margin:0;max-width:100%;font-weight:600}
+.chapter-picker select{font:inherit;background:#fffbef;border:1px solid #bea06a;border-radius:5px;padding:8px;color:inherit;max-width:100%}
+.chapter-picker a{color:#8d402c;text-decoration:underline;text-underline-offset:4px}

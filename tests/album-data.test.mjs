@@ -45,3 +45,12 @@ test("Reject orphan references, forbidden changes and duplicate IDs",()=>{
   index.stories[0].ids.push("L0003");
   assert.ok(!validAlbumIndex(index));
 });
+
+test("按卷筛选支持同年交接、仅记得年份和同一天多册",()=>{
+  const index=makeIndex();
+  assert.deepEqual(selectAlbums(index,{period:[2004,2009]}).map(x=>x.id),["L0001"]);
+  assert.equal(selectAlbums(index,{period:[2009,2010]}).length,3);
+  assert.equal(selectAlbums(index,{period:[2010,2012],category:"示例"}).length,2);
+  assert.equal(selectAlbums(index,{period:[2010,2012],year:"2004"}).length,0);
+  assert.equal(index.entries[0].day,"2004");
+});

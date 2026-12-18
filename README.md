@@ -12,7 +12,7 @@
 
 滚动首页或点「向下探索」，依次进入「浮生长卷」和「山河拾光」。右侧导航可在三处之间跳转。页面使用浏览器原生滚动，手机可直接上下滑动。滚动时右下角唱片沿用首屏播放器，返回顶部后继续播放。首页的「关闭动效」和系统的「减少动态效果」都可以关闭长卷视差与入场动画。
 
-「浮生长卷」沿用人生十卷的封面和题记。选择年份后点「展卷」可直达该卷。人生年轮按当前年份与首卷起始年份之差展示。个人天数计算只在本页完成，关闭窗口即清除输入。地图与「山河足迹」共用公开城市数据。旅行回顾优先列出往年同日的旅行，没有时显示「往年此月」，排除常驻记录和未精确到日的行程。
+「浮生长卷」沿用人生十卷的封面和题记。选择年份后点「展卷」可直达该卷。人生年轮按当前年份与首卷起始年份之差展示。访客的天数计算器只在本页运行。本人登录家庭空间后自动显示已走过的天数，按北京时间换日。地图与「山河足迹」共用公开城市数据。旅行回顾优先列出往年同日的旅行，没有时显示「往年此月」，排除常驻记录和未精确到日的行程。
 
 「山河拾光」中，四季画廊可将选中的画作设为首页风景，今日一曲来自站内 MP3 歌单。技术手记收录了 `backup/legacy` 分支中 2019 年的三篇旧文，正文和代码保存在 `assets/selection/articles.json`。
 
@@ -32,13 +32,13 @@
 
 ## 人生长卷
 
-[展开人生长卷](https://wygng.github.io/#lifescroll)，也可从「人生如梦」进入。上下滚动、左右方向键或点选卷次都能切换阶段。「自动行走」按时间顺序展卷。长卷沿用 `app.js` 中的十卷与原有封面，`life-scroll.js` 提供题记、取景和人物步态。两幅背景 `scroll-origin.webp`、`scroll-away.webp` 为 AI 创作，画面与题记是艺术化表达。公开页面不读取私库，私人档案、两心记和住宅链接均经家庭服务验证身份。
+[展开人生长卷](https://wygng.github.io/#lifescroll)，也可从「人生如梦」进入。上下滚动、左右方向键或点选卷次都能切换阶段。「自动行走」按时间顺序展卷。长卷沿用 `life-stages.js` 中的十卷与原有封面，`life-scroll.js` 提供题记、取景和人物步态。两幅背景 `scroll-origin.webp`、`scroll-away.webp` 为 AI 创作，画面与题记是艺术化表达。公开页面不读取私库，私人档案、两心记和住宅链接均经家庭服务验证身份。
 
-[人生如梦](https://wygng.github.io/#life) 保留公开十卷。点击「流年相簿」后，家庭服务通过 GitHub 验证本人身份。相册名称、检索结果、回忆和照片只在通过验证后显示。
+[人生如梦](https://wygng.github.io/#life) 保留公开十卷。点击「家庭空间」后，家庭服务通过 GitHub 验证本人身份。「流年相簿」可按相同的十卷年份筛选，交接年份在相邻两卷均可查看。相册名称、检索结果、回忆和照片只在通过验证后显示。
 
 ## 回家
 
-在「家庭小筑」登录后进入「回家」。可切换自驾与高铁、交换起点和终点。点击沿途站点或拖动进度条可定位到某一段。长卷采用 AI 原创山水画，车辆、飞鸟和水光由 SVG 绘制。画中路线、停靠顺序与动画进度仅作示意。
+在「家庭空间」登录后进入「回家」。可切换自驾与高铁、交换起点和终点。点击沿途站点或拖动进度条可定位到某一段。长卷采用 AI 原创山水画，车辆、飞鸟和水光由 SVG 绘制。画中路线、停靠顺序与动画进度仅作示意。
 
 - 常用地点登录后从私库加载。点击「高德路线」后，独立页面按所在城市分别定位起终点，再请求驾车指引。只要两端坐标齐全，就能打开高德网页版或手机导航，无需等待站内规划成功。楼栋和房号不参与查询。
 - 优先使用已保存的坐标，再尝试读取私库中的高德分享位置。缺少坐标时，自动按地名和地址查询。往返自驾和车站接驳共用地点。需要校准时，展开「调整位置（可选）」填写高德坐标或含坐标的地点链接，也可在定位失败时用底图选点。点击「加密保存」后应用修改，清空并保存可撤销手动定位。
@@ -66,7 +66,7 @@
 
 六首站内主题曲沿用本站旋律，另有《送别》（John P. Ordway，Dreaming of Home and Mother）和《D大调卡农》（Johann Pachelbel）的器乐改编。这八首为本站编配、合成和混音的器乐版本。钢琴使用 Alexander Holm 的 [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)），采样经过移调、滤波、混音与混响处理。曲目内嵌署名。
 
-新增录音只做响度调整和 MP3 重新编码，保留原有署名。录音来源为 [Free Music Archive 曲目镜像](https://github.com/ianloic/music-for-testing) 和 [FreePD 曲库镜像](https://github.com/0lhi/FreePD)，授权按各首原录音的内嵌声明核对。
+下表录音只做响度调整和 MP3 重新编码，保留原有署名。录音来源为 [Free Music Archive 曲目镜像](https://github.com/ianloic/music-for-testing) 和 [FreePD 曲库镜像](https://github.com/0lhi/FreePD)，授权按各首原录音的内嵌声明核对。
 
 | 曲名 | 录音作者 | 许可或作者声明 |
 | --- | --- | --- |
@@ -77,3 +77,34 @@
 | Inventing Flight、Isolation Waltz、Soundtrack From the Starcourt Mall、Downtown Boogie | Bryan Teoh | 2020 年献入公有领域 |
 
 运行 `node --test tests/music.test.mjs` 检查本地曲库、封面文件和播放顺序。
+
+### 光影选 · 历史影集
+
+以下历史照片来自 OpenStax 的 U.S. History、World History Volume 2 和 American Government，保留出版物中的图像文件。照片选自早期公共领域作品与美国联邦机构影像。各图上游来源如下，教材署名及许可见各链接所在版本的 LICENSE 与图注。本站中文解说另撰。
+
+- [《月球上的足迹》](https://github.com/openstax/osbooks-american-government/blob/a2677245241954039c7ebc996e82a8f3b0b4376f/media/OSC_AmGov_15_03_NASAMoon.jpg)　1969 · NASA · 阿波罗 11 号
+- [《两洋铁路会师》](https://github.com/openstax/osbooks-us-history/blob/c05b860a035ff59a2ca1fd44339ef86694e09b57/media/CNX_History_17_01_Railroad.jpg)　1869 · 安德鲁·拉塞尔
+- [《长城之行》](https://github.com/openstax/osbooks-us-history/blob/c05b860a035ff59a2ca1fd44339ef86694e09b57/media/CNX_History_30_02_NixonWall.jpg)　1972 · 美国白宫摄影办公室
+- [《另一半人怎样生活》](https://github.com/openstax/osbooks-us-history/blob/c05b860a035ff59a2ca1fd44339ef86694e09b57/media/CNX_History_21_01_Riis.jpg)　雅各布·里斯 · 纽约
+- [《在优胜美地》](https://github.com/openstax/osbooks-us-history/blob/c05b860a035ff59a2ca1fd44339ef86694e09b57/media/CNX_History_21_04_Muir.jpg)　1903 · 安德伍德兄弟
+- [《爱迪生与实验室》](https://github.com/openstax/osbooks-us-history/blob/c05b860a035ff59a2ca1fd44339ef86694e09b57/media/CNX_History_18_01_Edison.jpg)　托马斯·爱迪生 · 发明史
+- [《汽车装配线》](https://github.com/openstax/osbooks-us-history/blob/c05b860a035ff59a2ca1fd44339ef86694e09b57/media/CNX_History_24_01_Assembly.jpg)　20 世纪初 · 福特汽车
+- [《巴黎和会》](https://github.com/openstax/osbooks-us-history/blob/c05b860a035ff59a2ca1fd44339ef86694e09b57/media/CNX_History_23_04_BigFour.jpg)　1919 · 巴黎
+- [《飞越大西洋》](https://github.com/openstax/osbooks-us-history/blob/c05b860a035ff59a2ca1fd44339ef86694e09b57/media/CNX_History_24_01_Lindbergh.jpg)　1927 · 查尔斯·林德伯格
+- [《黑色风暴》](https://github.com/openstax/osbooks-us-history/blob/c05b860a035ff59a2ca1fd44339ef86694e09b57/media/CNX_History_25_03_DustBowl.jpg)　1935 · 美国大平原
+- [《驶向诺曼底》](https://github.com/openstax/osbooks-us-history/blob/c05b860a035ff59a2ca1fd44339ef86694e09b57/media/CNX_History_27_03_DDay.jpg)　1944 · 盟军登陆行动
+- [《雅尔塔会议》](https://github.com/openstax/osbooks-world-history/blob/c0dd82697bc2c7cd355c942e778f215762768c43/media/OSX_WorldHist_B13_05_Yalta.jpg)　1945 · 克里米亚
+- [《柏林空运》](https://github.com/openstax/osbooks-world-history/blob/c0dd82697bc2c7cd355c942e778f215762768c43/media/OSX_WorldHist_B14_01_Airlift.jpg)　1948—1949 · 柏林
+- [《白宫里的发射直播》](https://github.com/openstax/osbooks-us-history/blob/c05b860a035ff59a2ca1fd44339ef86694e09b57/media/CNX_History_29_01_Shepard.jpg)　1961 · 美国白宫
+
+### 曲水流觞 · 新增录音
+
+下面两首用于本站非商业欣赏，保留原始 MP3 文件及署名，不作剪辑和改编。下载来源同上方 FMA 镜像。
+
+- [Rooftop](https://freemusicarchive.org/music/The_New_Valleys/Middle_of_Nowhere/04_Rooftop)，The New Valleys，[CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)。
+- [Whatever Comes My Way](https://freemusicarchive.org/music/Vienna_Ditto/Liar_Liar/Vienna_Ditto_-_Liar_Liar_-_03_Whatever_Comes_My_Way)，Vienna Ditto，[CC BY-NC-SA 3.0 US](https://creativecommons.org/licenses/by-nc-sa/3.0/us/)。
+
+以下录音来自上方 FreePD 镜像，依据录音内嵌公有领域声明，统一响度并转码为 160 kbps MP3。
+
+- Bryan Teoh，Lucky Break（萨克斯 Nicklas Waroff）、Gotta Keep On Movin’、And Just Like That、From Page to Practice，2020 年。
+- Kevin MacLeod，Connecting Rainbows，2015 年。

@@ -1,6 +1,6 @@
 import {loadAtlas,sketchAtlas} from "./atlas.js?v=4";
-import {cover,passage,town} from "./life-scroll.js?v=2";
-import {recommend} from "./music.js?v=4";
+import {cover,passage,town} from "./life-scroll.js?v=3";
+import {recommend} from "./music.js?v=5";
 import {civilDay,daysSince,seasonOf,travelMemories} from "./handscroll-data.js";
 
 const paper=$("chronicle"),night=$("gatherings"),summit=$("summit");
@@ -206,8 +206,8 @@ $("exitReader").onclick=()=>reader.close();
 reader.addEventListener("close",()=>readerBody.replaceChildren());
 reader.addEventListener("click",e=>{ if(e.target===reader) reader.close(); });
 
-$("countDays").onclick=()=>{
-  openReader("days-reader","我的人生天数");
+$("guestDays").onclick=()=>{
+  openReader("days-reader","天数计算器");
   const label=make("label",readerBody,"出生日期");
   const input=make("input",label);
   input.type="date";
@@ -222,6 +222,21 @@ $("countDays").onclick=()=>{
 };
 
 const photos=[
+  ["moonwalk.jpg", "月球上的足迹", "1969 · NASA · 阿波罗 11 号", "阿波罗 11 号登月舱旁，人类第一次在地球以外的天体上漫步。"],
+  ["golden-spike.jpg", "两洋铁路会师", "1869 · 安德鲁·拉塞尔", "在美国犹他州，两台机车迎头相对。人们站上车头，庆祝东西两段铁路接通。"],
+  ["great-wall.jpg", "长城之行", "1972 · 美国白宫摄影办公室", "尼克松访华期间，与夫人来到长城。"],
+  ["riis.jpg", "另一半人怎样生活", "雅各布·里斯 · 纽约", "里斯将镜头对准拥挤的纽约廉租公寓，把城市的另一面带到读者眼前。"],
+  ["yosemite.jpg", "在优胜美地", "1903 · 安德伍德兄弟", "西奥多·罗斯福与约翰·缪尔站在冰川点，远处是优胜美地的山谷。"],
+  ["edison.jpg", "爱迪生与实验室", "托马斯·爱迪生 · 发明史", "从留声机到电灯，实验室把许多人的日常生活连在了一起。"],
+  ["assembly.jpg", "汽车装配线", "20 世纪初 · 福特汽车", "移动装配线把工序送到工人手边，改变了汽车的制造方式。"],
+  ["paris.jpg", "巴黎和会", "1919 · 巴黎", "第一次世界大战结束后，英、美、法、意四国领导人齐聚巴黎。"],
+  ["lindbergh.jpg", "飞越大西洋", "1927 · 查尔斯·林德伯格", "林德伯格驾驶“圣路易斯精神号”，完成从纽约到巴黎的不经停单人飞行。"],
+  ["dust.jpg", "黑色风暴", "1935 · 美国大平原", "一道尘墙逼近农舍。干旱与土地侵蚀让昔日的耕地变成漫天尘土。"],
+  ["normandy.jpg", "驶向诺曼底", "1944 · 盟军登陆行动", "登陆艇里的士兵面向海岸，海滩已在前方。"],
+  ["yalta.jpg", "雅尔塔会议", "1945 · 克里米亚", "丘吉尔、罗斯福与斯大林在里瓦几亚宫外合影。"],
+  ["berlin.jpg", "柏林空运", "1948—1949 · 柏林", "人们仰望运送补给的飞机。封锁期间，空中航线承担起城市的物资运输。"],
+  ["shepard.jpg", "白宫里的发射直播", "1961 · 美国白宫", "肯尼迪等人通过电视关注首位进入太空的美国宇航员艾伦·谢泼德的飞行。"],
+
   ["coffee.png","一杯咖啡","Rachel Michetti · Pikolo Espresso Bar · CC0"],
   ["rocket.jpg","暮色中的猎鹰九号","SpaceX · 公有领域"],
   ["hubble_deep_field.jpg","哈勃极深场","NASA / ESA · 哈勃空间望远镜"]
@@ -229,10 +244,11 @@ const photos=[
 let printIndex=0;
 function viewPrint(i) {
   printIndex=(i+photos.length)%photos.length;
-  const [file,title,credit]=photos[printIndex];
+  const [file,title,credit,caption]=photos[printIndex];
   if (!reader.open) {
     openReader("photo-reader",title);
     make("img",readerBody);
+    make("p",readerBody);
     const bar=make("div",readerBody);
     make("button",bar,"上一幅").onclick=()=>viewPrint(printIndex-1);
     make("small",bar);
@@ -242,13 +258,21 @@ function viewPrint(i) {
   const img=readerBody.querySelector("img");
   img.alt=title;
   img.src="assets/selection/"+file;
-  readerBody.querySelector("small").textContent=credit;
+  readerBody.querySelector("p").textContent=caption || "";
+  readerBody.querySelector("small").textContent=(printIndex+1)+" / "+photos.length+"　"+credit;
 }
 reader.addEventListener("keydown",e=>{
   if (!reader.classList.contains("photo-reader")) return;
   if (e.key==="ArrowLeft") viewPrint(printIndex-1);
   if (e.key==="ArrowRight") viewPrint(printIndex+1);
 });
+const allPrints=$("allPrints");
+function expandPrints(open) {
+  allPrints.setAttribute("aria-expanded",String(open));
+  allPrints.textContent=open?"收起影集 ↑":"全部 "+photos.length+" 幅 ↓";
+  [...$("publicPrints").children].forEach((btn,i)=>{btn.hidden=!open && i>=3});
+}
+allPrints.onclick=()=>expandPrints(allPrints.getAttribute("aria-expanded")!=="true");
 photos.forEach(([file,title],i)=>{
   const button=make("button",$("publicPrints"));
   const img=make("img",button);
@@ -258,6 +282,7 @@ photos.forEach(([file,title],i)=>{
   make("span",button,title);
   button.onclick=()=>viewPrint(i);
 });
+expandPrints(false);
 
 fetch("assets/selection/articles.json").then(response=>{
   if (!response.ok) throw Error();

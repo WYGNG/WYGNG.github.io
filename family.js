@@ -18,9 +18,16 @@ function element(tag, text, parent) {
   parent.append(node);
   return node;
 }
-const privateViews = ["couple","reminders","homecoming","albums"];
+const privateViews = ["feishu","days","couple","reminders","homecoming","albums"];
 let calendar, midnight, disposeStage, disposeReminders, disposeRooms, disposeJourney, disposeAlbums;
+let disposeWiki, dayTimer;
 function clearMoments() {
+  clearTimeout(dayTimer);
+  $("myDays").textContent="家人相伴，岁月有迹";
+  disposeWiki?.();
+  disposeWiki=undefined;
+  $("feishu").replaceChildren();
+  $("feishu").hidden=true;
   disposeAlbums?.();
   disposeAlbums=undefined;
   $("albums").replaceChildren();
@@ -183,7 +190,7 @@ async function api(path, options = {}) {
     if (authenticated) lock();
     throw Error("请先用 GitHub 登录。");
   }
-  if (response.status === 403 && path.startsWith("albums")) {
+  if (response.status === 403 && (path.startsWith("albums") || path==="days")) {
     lock();
     throw Error("访问权限已失效。");
   }
@@ -264,6 +271,18 @@ async function openResidence(token) {
     if (request===token) host.textContent="互动户型暂时无法载入，下方原始档案仍可使用。";
   }
 }
+async function showDays(token) {
+  const active=()=>token===request && authenticated;
+  try {
+    const {days,untilMidnight}=await api("days");
+    if (!active()) return;
+    if (!Number.isInteger(days) || !(untilMidnight>0)) throw Error();
+    $("myDays").textContent="我的人生　·　已走过 "+days.toLocaleString("zh-CN")+" 天";
+    dayTimer=setTimeout(()=>showDays(token),untilMidnight+100);
+  } catch {
+    if (active()) $("myDays").textContent="人生天数暂时无法读取";
+  }
+}
 async function route() {
   const name = location.hash.slice(1);
   if (!discard()) return history.replaceState(null,"","#"+volume);
@@ -274,17 +293,32 @@ async function route() {
   $("filter").value = "";
   if (cloud) data.clear();
   const locked = privateViews.includes(name) && !authenticated;
-  const standalone = name==="reminders" || name==="homecoming" || name==="albums";
+  const standalone = name==="feishu" || name==="reminders" || name==="homecoming" || name==="albums";
   volume = (Object.hasOwn(books,name) || standalone) && !locked ? name : null;
   $("shelf").hidden = !!volume;
   $("book").hidden = !volume || standalone;
   $("notice").textContent = locked ? "请先用 GitHub 登录。" : "";
   scrollTo(0,0);
-  if (!volume) return;
+  if (!volume) {
+    if (authenticated) showDays(token);
+    return;
+  }
+  if (volume==="feishu") {
+    const host=$("feishu");
+    host.hidden=false;
+    const back=element("a","‹　家庭空间",host);
+    back.href="#shelf";
+    const active=()=>token===request && authenticated;
+    try {
+      const {mountWiki}=await import("./family-feishu.js");
+      if (active()) disposeWiki=mountWiki(host,active,lock);
+    } catch { if (active()) element("p","界面加载失败，请刷新重试。",host); }
+    return;
+  }
   if (volume==="albums") {
     const host=$("albums");
     host.hidden=false;
-    const back=element("a","‹　返回书架",host);
+    const back=element("a","‹　家庭空间",host);
     back.href="#shelf";
     const status=element("p","正在展开相簿…",host);
     status.setAttribute("role","status");
@@ -321,7 +355,7 @@ async function route() {
     const journey = volume==="homecoming";
     const host = $(volume);
     host.hidden = false;
-    const back = element("a","‹　返回书架",host);
+    const back = element("a","‹　家庭空间",host);
     back.href = "#shelf";
     const status = element("p",journey ? "正在展开归途画卷…" : "正在整理家人的日子…",host);
     status.setAttribute("role","status");
@@ -362,8 +396,8 @@ async function route() {
   $("new").textContent = action;
   $("submit").textContent = cloud ? "保存到私人档案" : "预览本条记录";
   $("category").replaceChildren(...categories.map(c=>new Option(c,c)));
-  const cover = document.querySelector('a[href="#'+volume+'"] img');
-  $("book").style.setProperty("--cover",'url("'+cover.src+'")');
+  const cover = document.querySelector('a[href="#'+volume+'"]').dataset.cover;
+  $("book").style.setProperty("--cover",'url("'+cover+'")');
   $("new").disabled = $("filter").disabled = true;
   try {
     if (cloud && !authenticated) return show("请先用 GitHub 登录。");
@@ -391,7 +425,7 @@ function lock() {
   clearTimeout(warning);
   data.clear();
   clearMoments();
-  $("albumsLink").hidden = $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = true;
+  $("feishuLink").hidden = $("albumsLink").hidden = $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = true;
   if (privateViews.includes(volume)) {
     $("shelf").hidden = false;
     $("book").hidden = true;
@@ -418,7 +452,7 @@ async function checkSession() {
       return;
     }
     authenticated = true;
-    $("albumsLink").hidden = $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = false;
+    $("feishuLink").hidden = $("albumsLink").hidden = $("coupleVolume").hidden = $("remindersLink").hidden = $("homecomingLink").hidden = false;
     $("login").hidden = true;
     $("logout").hidden = false;
     $("mode").textContent = "已登录 · 登录满 30 分钟自动锁定，请及时保存";
@@ -431,7 +465,7 @@ async function checkSession() {
     expiry = setTimeout(lock, remaining);
   } catch {
     if (id !== checkId) return;
-    if (authenticated && volume==="albums") lock();
+    if (authenticated && (volume==="albums" || volume==="feishu")) lock();
     if (authenticated) return;
     $("notice").textContent = "无法确认登录状态，请检查网络后刷新。";
   }

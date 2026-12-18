@@ -44,11 +44,16 @@ export function mountAlbums(host,book,access) {
   // Static markup only. All archive-provided strings go through DOM text or value.
   host.innerHTML=`
     <div class="album-hero">
-      <div class="album-line"><a href="#shelf">‹　家庭书架</a><a href="https://wygng.github.io/#life">回到人生如梦 ↗</a></div>
+      <div class="album-line"><a href="#shelf">‹　家庭空间</a><a href="https://wygng.github.io/#life">回到人生如梦 ↗</a></div>
       <h2>流年相簿<span class="date-seal">私藏</span></h2>
       <div class="album-line"><p class="album-totals"></p><button class="album-add">＋ 新建相册</button></div>
     </div>
     <div class="album-paper">
+      <div class="album-line chapter-picker">
+        <label>人生十卷　<select aria-label="按人生阶段筛选"></select></label>
+        <a href="#feishu">个人记录 · 飞书 ↗</a>
+      </div>
+      <p class="album-foot chapter-hint" hidden></p>
       <section class="drive" aria-label="OneDrive 云端相册"></section>
       <div class="album-stories" role="group" aria-label="回忆专题"></div>
       <p class="album-story" hidden></p>
@@ -72,7 +77,7 @@ export function mountAlbums(host,book,access) {
     <dialog aria-labelledby="albumTitle" class="album-detail"></dialog>`;
   const get=s=>host.querySelector(s);
   const panel=get("dialog"),list=get(".album-list"),more=get(".album-more");
-  const query=get('[type="search"]'),[year,category]=host.querySelectorAll("select"),photos=get('[type="checkbox"]');
+  const query=get('[type="search"]'),[chapter,year,category]=host.querySelectorAll("select"),photos=get('[type="checkbox"]');
   const topics=get(".album-stories"),intro=get(".album-story"),random=get(".album-random");
   const batch=18;
   let linked=new Set();
@@ -83,6 +88,12 @@ export function mountAlbums(host,book,access) {
     select.replaceChildren(new Option(label,""),...values.map(v=>new Option(v,v)));
     if (values.includes(value)) select.value=value;
   }
+  chapter.add(new Option("全部篇章",""));
+  lifeStages.forEach(([a,b,name],i)=>chapter.add(new Option(name+" · "+a+"—"+b,i)));
+  chapter.onchange=()=>{
+    year.value="";
+    render();
+  };
   function options() {
     const years=[...new Set(index.entries.map(r=>r.day.slice(0,4)))].sort().reverse();
     const categories=[...new Set(index.entries.map(r=>r.category))].sort((a,b)=>a.localeCompare(b,"zh"));
@@ -97,9 +108,16 @@ export function mountAlbums(host,book,access) {
   }
   function render(extend=false,keepPage=false) {
     if (!extend && !keepPage) limit=batch;
+    const period=chapter.value==="" ? null : lifeStages[Number(chapter.value)];
+    const back=get(".album-hero a:nth-child(2)");
+    back.href="https://wygng.github.io/"+(period?"#lifescroll/"+(Number(chapter.value)+1):"#life");
+    back.textContent=period?"展开本卷 ↗":"回到人生如梦 ↗";
+    const hint=get(".chapter-hint");
+    hint.hidden=!period;
+    hint.textContent=period?"按起止年份筛选，交接年份的相册在相邻两卷都能找到。":"";
     visible=selectAlbums(index,{
       query:query.value,year:year.value,category:category.value,story,
-      photos:photos.checked ? new Set([...illustrated,...linked]) : null
+      period,photos:photos.checked ? new Set([...illustrated,...linked]) : null
     });
     get(".album-count").textContent="共 "+visible.length+" 册";
     random.disabled=!visible.length;
@@ -127,7 +145,7 @@ export function mountAlbums(host,book,access) {
   }
   function choose(next) {
     story=next;
-    query.value=year.value=category.value="";
+    query.value=year.value=category.value=chapter.value="";
     photos.checked=false;
     [...topics.children].forEach((b,i)=>b.setAttribute("aria-pressed",String((index.stories[i-1]||null)===story)));
     intro.hidden=!story;

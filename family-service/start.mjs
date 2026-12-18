@@ -24,7 +24,7 @@ async function confirm(message) {
   } finally { input.close(); }
 }
 async function start() {
-  console.log('家庭小筑 · '+origin);
+  console.log('家庭空间 · '+origin);
   run(process.execPath,['--test','setup.test.mjs','worker.test.mjs']);
   if (process.argv.includes('--check')) {
     await import('./build.mjs');

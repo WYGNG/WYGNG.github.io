@@ -1,4 +1,4 @@
-import {tracks as catalog, nextIndex} from "./music-library.js?v=2";
+import {tracks as catalog, nextIndex} from "./music-library.js?v=3";
 
 const groups = ["全部", "人声", "律动", "山水", "古典与配乐"];
 let group = groups[0], tracks = catalog;

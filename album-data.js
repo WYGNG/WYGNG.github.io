@@ -46,10 +46,11 @@ export function editAlbum(index,id,changes) {
   return row.id;
 }
 
-export function selectAlbums(index,{year="",category="",query="",story=null,photos=null}={}) {
+export function selectAlbums(index,{year="",category="",query="",story=null,photos=null,period=null}={}) {
   const words=query.trim().toLowerCase().split(/\s+/);
   const ids=story ? new Set(story.ids) : null;
   return index.entries.filter(row=>{
+    if (period && (+row.day.slice(0,4)<period[0] || +row.day.slice(0,4)>period[1])) return false;
     if (year && row.day.slice(0,4)!==year) return false;
     if (category && row.category!==category) return false;
     if (ids && !ids.has(row.id)) return false;
