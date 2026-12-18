@@ -28,12 +28,14 @@ test("Feishu Wiki requires owner and private repo, binds only Life, returns live
     assert.doesNotMatch(JSON.stringify(value),/fixture-secret|fixture-access|fixture-device|fixture-refresh|work-secret|never-return/);
     return value;
   };
-  let isPrivate=true,poll=0,refresh=0,rev=0,nodes=0;
+  let redirected=true,isPrivate=true,poll=0,refresh=0,rev=0,nodes=0;
   const device={device_code:"fixture-device",user_code:"test-code",interval:5,expires_in:600};
   const page=(items,more=false)=>Response.json({code:0,data:{items,has_more:more,page_token:more?"page2":undefined}});
   t.mock.method(globalThis,"fetch",async(url,opt)=>{
     if (url.endsWith("/WYGNG-private")) return Response.json({private:isPrivate});
+    assert.equal(opt.redirect,"manual");
     if (url===accounts+"v1/app/registration") {
+      if(redirected)return Response.redirect("https://other.invalid/");
       if (opt.body.get("action")==="begin") return Response.json(device);
       return Response.json({client_id:"app",client_secret:"fixture-secret"});
     }
@@ -69,6 +71,9 @@ test("Feishu Wiki requires owner and private repo, binds only Life, returns live
   assert.equal((await call({action:"connect"})).status,403);
   isPrivate=true;
   assert.equal((await action("open")).connected,false);
+  assert.deepEqual(await action("connect"),{issue:"upstream",phase:"register"});
+  assert.equal(state.size,0);
+  redirected=false;
   assert.equal((await action("connect")).step,"register");
   assert.equal((await (await call({action:"check"},await session("other"))).json()).issue,"expired");
   now+=6000;

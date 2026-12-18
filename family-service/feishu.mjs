@@ -10,9 +10,20 @@ const validId=s=>typeof s==="string" && /^[a-zA-Z0-9_-]{1,190}$/.test(s);
 const issue=reason=>reply({issue:reason});
 const fingerprint=async s=>url64(new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(s))));
 
+// The deployed Workers compatibility date rejects redirect:"error" before
+// making a request. Fail closed on any redirect without forwarding credentials.
+async function direct(url,options) {
+  const response=await fetch(url,{...options,redirect:"manual"});
+  if(response.status>=300 && response.status<400) {
+    await response.body?.cancel();
+    throw Error("redirect");
+  }
+  return response;
+}
+
 async function oauth(path,form,headers={}) {
-  const response=await fetch(accounts+path,{
-    method:"POST",redirect:"error",signal:AbortSignal.timeout(15000),
+  const response=await direct(accounts+path,{
+    method:"POST",signal:AbortSignal.timeout(15000),
     headers:{"Content-Type":"application/x-www-form-urlencoded",...headers},
     body:new URLSearchParams(form)
   });
@@ -52,7 +63,7 @@ async function list(access,space,parent) {
   if (parent) url.searchParams.set("parent_node_token",parent);
   const all=[];
   for (let n=0;n<20;n++) {
-    const res=await fetch(url.href,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(14000),
+    const res=await direct(url.href,{cache:"no-store",signal:AbortSignal.timeout(14000),
       headers:{Authorization:"Bearer "+access}});
     const {code,data}=await res.json();
     if (res.status===401 || [99991663,99991668,99991677].includes(code)) return {issue:"renew"};
@@ -101,6 +112,7 @@ export async function feishu(req,env,session) {
   if (!["open","connect","check","disconnect"].includes(input?.action)) return reply({},400);
   const store=env.DRIVE_STORE;
   if (!store) return issue("unavailable");
+  let phase="open";
   try {
     let previous=await store.get(slot);
     const state=previous ? await crypt(env.DATA_KEY,slot,previous,true) : {};
@@ -122,6 +134,7 @@ export async function feishu(req,env,session) {
     }
     if (input.action==="connect") {
       if (state.flow?.session===sid && state.flow.expires>Date.now()) return pending(state.flow);
+      phase=state.app?"device":"register";
       state.flow=await begin(state.app,sid);
       await save();
       return pending(state.flow);
@@ -133,6 +146,7 @@ export async function feishu(req,env,session) {
       f.next=Date.now()+f.interval*1000;
       await save();
       const register=f.step==="register";
+      phase=register?"confirm":"token";
       const v=register ? await oauth("v1/app/registration",{action:"poll",device_code:f.device}) :
         await exchange(state.app,{grant_type:"urn:ietf:params:oauth:grant-type:device_code",device_code:f.device});
       if (v.error==="authorization_pending" || v.error==="slow_down") {
@@ -152,6 +166,7 @@ export async function feishu(req,env,session) {
         }
         state.app={id:v.client_id,secret:v.client_secret};
         await save();
+        phase="device";
         state.flow=await begin(state.app,sid);
         await save();
         return pending(state.flow);
@@ -164,12 +179,14 @@ export async function feishu(req,env,session) {
     if (!state.grant) return reply({connected:false,registered:!!state.app});
     if (Date.now()+90000>=state.grant.expires) {
       if (!state.grant.refresh) return issue("renew");
+      phase="refresh";
       const grant=await exchange(state.app,{grant_type:"refresh_token",refresh_token:state.grant.refresh});
       if (grant.error) return issue("renew");
       state.grant=grant;
       await save();
     }
     if (!state.space) {
+      phase="spaces";
       const result=await list(state.grant.access);
       if (result.issue) return issue(result.issue);
       const choices=result.items.filter(r=>/^(?:hi\s+)?life$/i.test(r.name?.trim()) && validId(r.space_id));
@@ -177,8 +194,9 @@ export async function feishu(req,env,session) {
       state.space=choices[0].space_id;
       await save();
     }
+    phase="nodes";
     const result=await directory(env,state,input.branch);
     if ((await store.get(slot))!==previous || session.expires<=Date.now()) return issue("expired");
     return result;
-  } catch { return issue("upstream"); }
+  } catch { return reply({issue:"upstream",phase}); }
 }

@@ -1,5 +1,6 @@
 // Only the current level is shown. Opening an article always goes to Feishu.
 const kinds={docx:"文档",doc:"文档",sheet:"表格",bitable:"多维表格",mindnote:"思维导图",file:"文件",slides:"幻灯片",wiki_catalog:"目录"};
+const phases={open:"服务连接",register:"创建应用",confirm:"确认应用",device:"申请授权",token:"确认授权",refresh:"更新授权",spaces:"查询知识库",nodes:"读取目录"};
 const errors={
   space:"未找到唯一的 Life 知识库，请确认授权的是个人飞书账号。",
   denied:"已取消授权。",renew:"飞书授权已过期，请重新授权。",
@@ -123,7 +124,9 @@ export function mountWiki(host,active,lock) {
     status.textContent="";
     if (action!=="open") path.splice(1);
     if (data.issue) {
-      status.textContent=errors[data.issue]||errors.upstream;
+      const phase=Object.hasOwn(phases,data.phase)?phases[data.phase]:"";
+      status.textContent=phase ? "飞书"+phase+"暂未成功，请稍后重试。" : errors[data.issue]||errors.upstream;
+      if (data.issue==="upstream") button(page,"重试",()=>load(action==="disconnect"?"open":action));
       button(page,"返回顶层",()=>up(0));
       button(page,"重新连接",()=>load("connect"));
       button(page,"断开飞书",disconnect);
