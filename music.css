@@ -11,7 +11,9 @@
 #musicBanner h2{display:flex;align-items:center;gap:8px;margin:0 0 20px;color:#f5deb2;font:normal 18px KaiTi,serif}
 #musicBanner h2 span{border:3px double #edc584;border-radius:4px;background:#963e30;transform:rotate(6deg);font-size:14px;letter-spacing:0;padding:2px}
 #musicName{font:normal clamp(28px,4vw,40px) KaiTi,serif;letter-spacing:.12em}
-#musicInfo{margin:6px 0 14px;color:#f4e5c1;font-size:14px;letter-spacing:.15em}
+.music-meta{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
+#musicLyric{margin:0;max-width:48%;font:normal clamp(18px,2.3vw,25px)/1.4 KaiTi,serif;text-align:center;text-wrap:balance;letter-spacing:.07em;text-shadow:0 1px 4px #051d19,0 1px 12px #051d19}
+#musicInfo{margin:6px 0 0;color:#f4e5c1;font-size:14px;letter-spacing:.15em}
 .music-controls,.music-position,.music-tools{display:flex;align-items:center;gap:10px}
 .music-controls button{display:grid;place-items:center;border:0;background:none;border-radius:50%;width:40px;height:40px;padding:0;color:#f9e8c9}
 .music-controls button:hover{background:#ffecbf36}
@@ -32,12 +34,16 @@
 .music-tools{justify-content:space-between;margin:16px 0 8px}
 .music-tools h3{margin:0;font:normal 21px KaiTi,serif;letter-spacing:.12em}
 .music-tools small{font:14px serif;letter-spacing:0;color:#756448;margin-left:8px}
+#musicSearch{box-sizing:border-box;width:min(32%,300px);min-width:0;margin-left:auto;color:#194138;border:1px solid #bda477;border-radius:20px;background:#fffaf0a8;padding:8px 15px;font:16px serif}
+#musicSearch::placeholder{color:#6a7566}
+#musicEmpty{text-align:center;padding:20px 0;color:#62553e}
 #playMode{background:#faf4e5;color:#194138;border-color:#b59865;border-radius:24px;padding:7px 14px}
 #playlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px}
 #playlist button{
   display:grid;grid-template-columns:32px 1fr auto 20px;gap:12px;align-items:center;text-align:left;
   padding:10px 16px;border:1px solid transparent;border-bottom-color:#bb9b644d;color:inherit;background:transparent;font-size:18px
 }
+#playlist button[hidden]{display:none}
 #playlist button:hover,#playlist button:focus-visible{background:#e7d8b8}
 #playlist .music-index,#playlist time{font:14px ui-monospace,monospace;color:#786749}
 #playlist small{display:block;font-size:13px;opacity:.84;margin-top:4px}
@@ -45,6 +51,7 @@
 #playlist [aria-current=true] :is(time,.music-index,svg){color:#f2d595}
 #playlist svg{width:16px;height:16px;justify-self:end}
 .music-notes{margin-top:15px;color:#68553b;font-size:13px;line-height:1.7}
+.music-notes a{color:#145346;text-underline-offset:3px}
 .music-notes summary{cursor:pointer;width:max-content}
 @media(max-width:720px){
   #playlist{grid-template-columns:1fr;gap:2px}
@@ -53,7 +60,11 @@
   #musicBanner h2{font-size:16px;margin-bottom:14px}
   .music-controls{display:grid;grid-template-columns:40px 48px 40px;justify-content:center;gap:2px 18px}
   .music-position{grid-row:1;grid-column:1/-1;width:calc(100% - 36px);position:absolute;left:18px;bottom:60px;margin:0;font-size:12px}
-  #musicInfo{margin:5px 0 40px;font-size:13px}
+  .music-meta{display:block;margin-bottom:40px}
+  #musicLyric{margin-top:8px;max-width:none;text-align:left;font-size:17px}
+  #musicInfo{font-size:13px;margin-top:5px}
+  .music-tools{flex-wrap:wrap}
+  #musicSearch{order:1;flex-basis:100%}
   .music-tools h3{font-size:18px}
   .music-tools small{margin-left:2px;font-size:12px}
   #playMode{font-size:14px;padding:7px 9px}
@@ -65,7 +76,8 @@
 #musicName.long-name{font-size:clamp(20px,3vw,32px);letter-spacing:.03em}
 #playlist button span:nth-child(2){overflow-wrap:anywhere}
 @media(max-width:720px){
-  .music-groups{gap:1px;justify-content:space-between}
+  .music-groups{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+  .music-groups button:last-child{grid-column:span 2}
   .music-groups button{font-size:14px;padding:7px 5px}
   #musicName{letter-spacing:.03em;font-size:24px;overflow-wrap:anywhere}
   #musicInfo{letter-spacing:.03em}

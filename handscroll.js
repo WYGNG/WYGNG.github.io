@@ -1,6 +1,6 @@
 import {loadAtlas,sketchAtlas} from "./atlas.js?v=4";
 import {cover,passage,town} from "./life-scroll.js?v=4";
-import {recommend} from "./music.js?v=5";
+import {recommend} from "./music.js?v=6";
 import {civilDay,daysSince,seasonOf,travelMemories} from "./handscroll-data.js";
 
 const paper=$("chronicle"),night=$("gatherings"),summit=$("summit");

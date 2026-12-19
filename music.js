@@ -1,6 +1,5 @@
-import {tracks as catalog, nextIndex} from "./music-library.js?v=3";
+import {tracks as catalog, groups, playlistFor, matchesTrack, lyricAt, nextIndex} from "./music-library.js?v=4";
 
-const groups = ["全部", "人声", "律动", "山水", "古典与配乐"];
 let group = groups[0], tracks = catalog;
 
 const audio = $("audio");
@@ -35,6 +34,11 @@ function showTime() {
   seek.disabled = !audio.readyState || !!audio.error;
   seek.setAttribute("aria-valuetext", clock(audio.currentTime) + " / " + clock(Math.round(duration)));
   seek.style.setProperty("--played", audio.currentTime / duration * 100 + "%");
+  const line = $("musicLyric");
+  if (!line.hidden) {
+    const text = lyricAt(tracks[current], audio.currentTime) || "♪";
+    if (line.textContent !== text) line.textContent = text;
+  }
 }
 
 function renderPlayer() {
@@ -53,6 +57,7 @@ function renderPlayer() {
   $("musicName").textContent = song.name;
   $("musicName").classList.toggle("long-name", song.name.length > 15);
   $("musicInfo").textContent = audio.error ? "加载失败，点击播放重试" : song.style;
+  $("musicLyric").hidden = !song.lyrics || !!audio.error;
   $("musicToggle").setAttribute("aria-label", action);
   for (const [i, button] of main.querySelectorAll("[data-track]").entries()) {
     button.setAttribute("aria-current", String(i === current));
@@ -112,6 +117,7 @@ audio.addEventListener("ended", () => {
 });
 audio.addEventListener("error", renderPlayer);
 audio.addEventListener("timeupdate", showTime);
+audio.addEventListener("seeking", showTime);
 audio.addEventListener("loadedmetadata", showTime);
 function retryAuto(e) {
   if (!pending || !auto || e.defaultPrevented ||
@@ -130,7 +136,10 @@ window.music = function music() {
   main.innerHTML = `<section id="musicHall" class="music-hall">
     <div id="musicBanner">
       <h2>曲水流觞<span aria-hidden="true">乐</span></h2>
-      <div aria-live="polite"><strong id="musicName"></strong><p id="musicInfo"></p></div>
+      <div class="music-meta">
+        <div aria-live="polite"><strong id="musicName"></strong><p id="musicInfo"></p></div>
+        <p id="musicLyric" hidden></p>
+      </div>
       <div class="music-controls">
         <button id="musicPrev" aria-label="上一曲">${nextIcon}</button>
         <button id="musicToggle">${playIcon}${pauseIcon}</button>
@@ -142,7 +151,8 @@ window.music = function music() {
       </div>
     </div>
     <div class="music-tools">
-      <h3>曲目 <small id="musicCount"></small></h3>
+      <h3>曲目 <small id="musicCount" role="status"></small></h3>
+      <input id="musicSearch" type="search" placeholder="搜歌名、歌手或曲风" aria-label="搜索当前歌单" aria-controls="playlist" autocomplete="off">
       <select id="playMode" aria-label="播放模式">
         <option value="order">顺序循环</option><option value="shuffle">随机播放</option><option value="single">单曲循环</option>
       </select>
@@ -151,16 +161,26 @@ window.music = function music() {
       ${groups.map(label=>`<button data-group="${label}">${label}</button>`).join("")}
     </div>
     <div id="playlist"></div>
+    <p id="musicEmpty" hidden>当前歌单没有匹配的曲目。试试其他关键词，或切换歌单。</p>
     <details class="music-notes"><summary>音乐署名与授权</summary>
-      <p>Josh Woodward《Crazy Glue》和 The Blank Tapes《It's Your Birthday!》采用 CC BY 3.0，Juanitos《Exotica》采用 CC BY 2.0 法国版。上述录音仅调整响度并重新编码，原始来源与许可网址保留在 MP3 标签中。</p>
-      <p>Bryan Teoh 的四首作品和 Kevin MacLeod 的《Funkeriffic》由作者献入公有领域。</p>
-      <p>《送别》旋律取自 John P. Ordway 的《Dreaming of Home and Mother》，《D大调卡农》原曲为 Johann Pachelbel 所作。山水六曲沿用本站旋律。这八首器乐编配使用 Alexander Holm 的 Salamander Grand Piano 采样（CC BY 3.0），经移调、混音与效果处理。</p>
+      <p>本歌单供非商业欣赏。<a href="https://github.com/WYGNG/WYGNG.github.io/blob/master/assets/music/CREDITS.md" rel="noopener noreferrer" target="_blank">逐曲来源与许可</a></p>
+      <p><a href="https://github.com/richardlinq/The-Song-of-the-Open-Source-People" rel="noopener noreferrer" target="_blank">《开源人之歌》</a>由庄表伟作词、林旅强作曲演唱、刘建编曲。CC-BY-SA by Richard Lin &amp; Zhuang Biaowei © 2023。提取音轨、调整响度、转码并转换字幕格式，音频及歌词沿用 <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener noreferrer" target="_blank">CC BY-SA 4.0</a>。</p>
+      <p>《寄一张夏天》《站台的风》《借一盏灯》和六首唐诗新编使用 Cubialpha 的 <a href="https://cubialpha.wixsite.com/koomstar/character" rel="noopener noreferrer" target="_blank">Hitsuboku Kumi</a> 虚拟演唱。<a href="https://github.com/oxygen-dioxide/hitsuboku-kumi-chn" rel="noopener noreferrer" target="_blank">中文音源</a>由 oxygen-dioxide 整理，本站对采样进行了时长调整、调音、重合成和混音。</p>
+      <p>英文歌曲中，Josh Woodward 的《Crazy Glue》和 The Blank Tapes 的《It's Your Birthday!》采用 <a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener noreferrer" target="_blank">CC BY 3.0</a>，Josh Woodward 的<a href="https://blocsonic.com/releases/track/bscomp0018-disc-1-2-josh-woodward-im-letting-go/" rel="noopener noreferrer" target="_blank">《I'm Letting Go》</a>采用 <a href="https://creativecommons.org/licenses/by-sa/3.0/us/" rel="noopener noreferrer" target="_blank">CC BY-SA 3.0 US</a>，其余 Josh Woodward 曲目采用 <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer" target="_blank">CC BY 4.0</a>。Brad Sucks 三曲采用 <a href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noopener noreferrer" target="_blank">CC BY-SA 3.0</a>。</p>
+      <p>Sean Fournier 的<a href="https://freemusicarchive.org/music/Sean_Fournier/none_given_1385/Falling_For_You_Piano_Version/" rel="noopener noreferrer" target="_blank">《Falling For You (Piano Version)》</a>采用 <a href="https://creativecommons.org/licenses/by-nc-nd/3.0/" rel="noopener noreferrer" target="_blank">CC BY-NC-ND 3.0</a>，The New Valleys《Rooftop》采用 <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" rel="noopener noreferrer" target="_blank">CC BY-NC-ND 4.0</a>，Vienna Ditto《Whatever Comes My Way》采用 <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/us/" rel="noopener noreferrer" target="_blank">CC BY-NC-SA 3.0 US</a>。均保留原文件。</p>
+      <p>标记为「AI 生成」的七首英文歌来自 <a href="https://huggingface.co/datasets/AngelSoftware/minimax-music-3-dataset" rel="noopener noreferrer" target="_blank">Angelware Research 的 MiniMax Music 3.0 开放曲库</a>，经响度调整和转码，采用 <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer" target="_blank">CC BY 4.0</a>。ricedebucat-glitch 的<a href="https://github.com/ricedebucat-glitch/ACEproject/tree/main/moban-last-bus" rel="noopener noreferrer" target="_blank">《末班》</a>为 ACE Studio 人机共创作品，采用 <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noopener noreferrer" target="_blank">CC BY-NC 4.0</a>。</p>
+      <p>Juanitos《Exotica》采用 <a href="https://creativecommons.org/licenses/by/2.0/fr/" rel="noopener noreferrer" target="_blank">CC BY 2.0 France</a>。Bryan Teoh 和 Kevin MacLeod 的录音来自 FreePD，作者已将作品献入公有领域。《Lucky Break》萨克斯由 Nicklas Waroff 演奏。</p>
+      <p>《送别》选自 John P. Ordway 的《Dreaming of Home and Mother》，《D大调卡农》原曲由 Johann Pachelbel 创作。《欢乐颂》《平安夜》《绿袖子》《友谊地久天长》为本站器乐新编。本站编曲使用 Alexander Holm 的 <a href="https://github.com/Tonejs/audio/tree/master/salamander" rel="noopener noreferrer" target="_blank">Salamander Grand Piano</a> 采样（<a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener noreferrer" target="_blank">CC BY 3.0</a>），经移调、混音及效果处理。</p>
     </details>
   </section>`;
   $("musicPrev").onclick = $("prevTrack").onclick;
   $("musicNext").onclick = $("next").onclick;
   $("musicToggle").onclick = toggleSong;
   $("musicSeek").oninput = e => { audio.currentTime = e.target.valueAsNumber; };
+  $("musicSearch").oninput = filterList;
+  $("musicSearch").onkeydown = e => {
+    if (e.key === "Escape" && e.target.value) e.stopPropagation();
+  };
   $("playMode").value = mode;
   $("playMode").onchange = e => {
     mode = e.target.value;
@@ -172,7 +192,7 @@ window.music = function music() {
       const song = tracks[current];
       const playing = !audio.paused;
       group = button.dataset.group;
-      tracks = group === "全部" ? catalog : catalog.filter(t => t.group === group);
+      tracks = playlistFor(group);
       // Keep the exact playback position when the current song belongs to both lists.
       const index = tracks.indexOf(song);
       renderList();
@@ -187,20 +207,33 @@ window.music = function music() {
   renderPlayer();
 };
 
+// Searching changes only the visible rows, leaving the queue and playback position intact.
+function filterList() {
+  const query = $("musicSearch").value.trim();
+  let count = 0;
+  for (const button of $("playlist").children) {
+    button.hidden = !matchesTrack(tracks[button.dataset.track], query);
+    if (!button.hidden) count++;
+  }
+  $("musicCount").textContent = query ? count + " / " + tracks.length + " 首" : count + " 首 · MP3";
+  $("musicEmpty").hidden = count !== 0;
+}
+
 function renderList() {
-  $("musicCount").textContent = tracks.length + " 首 · MP3";
+  $("musicSearch").value = "";
   for (const button of main.querySelectorAll("[data-group]")) {
     button.setAttribute("aria-pressed", String(button.dataset.group === group));
   }
   $("playlist").innerHTML = tracks.map((song,i)=>`<button data-track="${i}">
       <span class="music-index">${String(i+1).padStart(2,"0")}</span>
-      <span>${song.name}<small>${song.style}</small></span>
+      <span>${esc(song.name)}<small>${esc(song.style)}</small></span>
       <time>${clock(song.seconds)}</time>${playIcon}${pauseIcon}
     </button>`).join("");
   for (const button of main.querySelectorAll("[data-track]")) {
     const i = Number(button.dataset.track);
     button.onclick = () => i === current ? toggleSong() : changeSong(i);
   }
+  filterList();
 }
 
 // Daily suggestions use the same audio element and playback position as the playlist.

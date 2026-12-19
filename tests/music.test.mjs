@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {access, readdir, readFile} from "node:fs/promises";
-import {tracks, nextIndex} from "../music-library.js";
+import {tracks, groups, playlistFor, matchesTrack, lyricAt, nextIndex} from "../music-library.js";
 
 test("每首曲目对应站内 MP3 和可用的风景图", async () => {
   const music = new URL("../assets/music/", import.meta.url);
@@ -33,13 +33,44 @@ test("手动切歌可首尾衔接，随机模式不连播同一首", () => {
 });
 
 test("分类歌单在各自的范围内循环，混合歌单穿插不同风格", () => {
-  const groups = new Set(tracks.map(t => t.group));
-  assert.deepEqual(groups, new Set(["人声","律动","山水","古典与配乐"]));
+  assert.deepEqual(new Set(tracks.map(t => t.group)), new Set(["华语","英文","律动","山水","古典与配乐"]));
+  assert.equal(playlistFor("全部"), tracks);
+  assert.deepEqual(playlistFor("人声"), tracks.filter(t => ["华语","英文"].includes(t.group)));
   for (const group of groups) {
-    const count = tracks.filter(t => t.group === group).length;
+    const list = playlistFor(group);
+    const count = list.length;
+    assert.ok(count > 0);
+    if (!["全部", "人声"].includes(group)) assert.ok(list.every(t => t.group === group));
     assert.equal(nextIndex(count-1, "order", 1, count), 0);
     assert.equal(nextIndex(0, "order", -1, count), count-1);
     assert.ok(nextIndex(0, "shuffle", 1, count) < count);
   }
-  for (let i=1; i<tracks.length; i++) assert.notEqual(tracks[i-1].group, tracks[i].group);
+  for (let i=0; i<tracks.length; i++) assert.notEqual(tracks.at(i-1).group, tracks[i].group);
+});
+
+test("搜索支持多关键词、歌手和曲风，保留原始曲目对象", () => {
+  assert.equal(tracks.filter(t => matchesTrack(t, "  ")).length, tracks.length);
+  const matches = query => tracks.filter(t => matchesTrack(t, query)).map(t => t.name);
+  assert.deepEqual(matches("  sEaN    钢琴 "), ["Falling For You (Piano Version)"]);
+  assert.deepEqual(matches("春晓 孟浩然"), ["春晓"]);
+  assert.deepEqual(matches("不存在的歌名"), []);
+  assert.ok(playlistFor("英文").length >= 30);
+  assert.ok(playlistFor("华语").length >= 10);
+});
+
+test("华语同步歌词时间递增，回拖能定位对应的句子与间奏", () => {
+  assert.equal(lyricAt({}, 5), "");
+  for (const song of playlistFor("华语")) {
+    assert.ok(song.lyrics.some(([, text]) => text));
+    let previous = -1;
+    for (const [time, line] of song.lyrics) {
+      assert.ok(time > previous && time < song.seconds, song.name);
+      assert.equal(lyricAt(song, time), line);
+      previous = time;
+    }
+    assert.equal(lyricAt(song, 0), "");
+  }
+  const song = tracks.find(t => t.name === "相思");
+  assert.equal(lyricAt(song, 55), "");
+  assert.equal(lyricAt(song, 11), "红豆生南国");
 });

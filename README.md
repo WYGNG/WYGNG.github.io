@@ -68,6 +68,8 @@
 
 [曲水流觞](https://wygng.github.io/#music) 与首页共用一个播放器，只播放 `assets/music/` 中随站发布的 MP3。自动播放受浏览器策略控制。新增曲目时，在 `music-library.js` 中填写文件名、曲名、歌单分类、风格或配器、四舍五入后的秒数和背景图名称。请先确认音频可公开分发。
 
+歌单可按华语、英文、人声及器乐风格筛选，可按曲名、歌手、曲风搜索。搜索只筛选当前歌单显示的曲目，不改变播放队列。支持在曲目中用 `lyrics` 记录按时间递增的 `[秒数, 歌词]`，空行表示间奏。标注虚拟演唱和 AI 生成的曲目请参见[音源、署名与逐曲许可](assets/music/CREDITS.md)。
+
 六首站内主题曲沿用本站旋律，另有《送别》（John P. Ordway，Dreaming of Home and Mother）和《D大调卡农》（Johann Pachelbel）的器乐改编。这八首为本站编配、合成和混音的器乐版本。钢琴使用 Alexander Holm 的 [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)），采样经过移调、滤波、混音与混响处理。曲目内嵌署名。
 
 下表录音只做响度调整和 MP3 重新编码，保留原有署名。录音来源为 [Free Music Archive 曲目镜像](https://github.com/ianloic/music-for-testing) 和 [FreePD 曲库镜像](https://github.com/0lhi/FreePD)，授权按各首原录音的内嵌声明核对。
